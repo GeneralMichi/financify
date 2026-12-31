@@ -7,6 +7,9 @@ on:
     branches: [ main ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     name: Analyze, Test & Build APK
@@ -40,9 +43,26 @@ jobs:
       - name: Build Android Release APK
         run: flutter build apk --release
 
+      - name: Prepare APK filename
+        run: cp build/app/outputs/flutter-apk/app-release.apk financify.apk
+
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: financify-android-apk
-          path: build/app/outputs/flutter-apk/app-release.apk
+          path: financify.apk
           retention-days: 30
+
+      - name: Publish direct-download GitHub Release
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if gh release view v1.0.0 >/dev/null 2>&1; then
+            gh release upload v1.0.0 financify.apk --clobber
+          else
+            gh release create v1.0.0 financify.apk \
+              --title "Financify v1.0.0" \
+              --notes "Descarga directa del APK de Financify para Android (100% local y privada)." \
+              --latest
+          fi
