@@ -10,10 +10,12 @@
 
 <p align="center">
   <a href="https://github.com/GeneralMichi/financify/releases/latest/download/financify.apk">
-    <strong>⬇️ Descargar Financify para Android (APK) / Download Android APK</strong>
+    <strong>⬇️ Descargar Financify para Android (Instalación directa) / Download Android APK</strong>
   </a>
   <br />
   <sub>
+    <a href="https://github.com/GeneralMichi/financify/releases/latest/download/financify-notificaciones.apk">Versión con lector automático de notificaciones (ADB / Play Store)</a>
+    •
     <a href="https://github.com/GeneralMichi/financify/releases/latest">Ver última versión / View latest release</a>
   </sub>
 </p>

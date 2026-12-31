@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   build:
-    name: Analyze, Test & Build APK
+    name: Analyze, Test & Build APKs
     runs-on: ubuntu-latest
 
     steps:
@@ -40,17 +40,31 @@ jobs:
       - name: Run unit tests
         run: flutter test
 
-      - name: Build Android Release APK
-        run: flutter build apk --release
+      - name: Build Full APK (with Android Notification Listener)
+        run: |
+          flutter build apk --release
+          cp build/app/outputs/flutter-apk/app-release.apk financify-notificaciones.apk
 
-      - name: Prepare APK filename
-        run: cp build/app/outputs/flutter-apk/app-release.apk financify.apk
+      - name: Build Direct-Install APK (Play Protect compatible)
+        run: |
+          python3 -c "
+          import re
+          p = 'android/app/src/main/AndroidManifest.xml'
+          txt = open(p).read()
+          txt = re.sub(r'\s*<service[\s\S]*?BankNotificationListenerService[\s\S]*?</service>', '', txt)
+          open(p, 'w').write(txt)
+          "
+          flutter build apk --release
+          cp build/app/outputs/flutter-apk/app-release.apk financify.apk
+          git checkout -- android/app/src/main/AndroidManifest.xml
 
-      - name: Upload APK artifact
+      - name: Upload APK artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: financify-android-apk
-          path: financify.apk
+          name: financify-android-apks
+          path: |
+            financify.apk
+            financify-notificaciones.apk
           retention-days: 30
 
       - name: Publish direct-download GitHub Release
@@ -59,10 +73,10 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           if gh release view v1.0.0 >/dev/null 2>&1; then
-            gh release upload v1.0.0 financify.apk --clobber
+            gh release upload v1.0.0 financify.apk financify-notificaciones.apk --clobber
           else
-            gh release create v1.0.0 financify.apk \
+            gh release create v1.0.0 financify.apk financify-notificaciones.apk \
               --title "Financify v1.0.0" \
-              --notes "Descarga directa del APK de Financify para Android (100% local y privada)." \
+              --notes "Descarga directa de Financify para Android: financify.apk (instalación directa compatible con Play Protect) y financify-notificaciones.apk (versión completa con lector automático de notificaciones para ADB / Play Store)." \
               --latest
           fi
