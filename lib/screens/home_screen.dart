@@ -10,12 +10,14 @@ import '../state/finance_provider.dart';
 import '../theme/app_theme.dart';
 import '../widgets/account_card_widget.dart';
 import '../widgets/account_form_sheet.dart';
+import '../widgets/bank_ecosystem_card_widget.dart';
 import '../widgets/bank_emblem.dart';
 import '../widgets/category_icons.dart';
 import '../widgets/formatters.dart';
 import '../widgets/statement_import_sheet.dart';
 import '../widgets/transaction_form_sheet.dart';
 import 'account_detail_pager_screen.dart';
+import 'bank_ecosystem_detail_screen.dart';
 import 'profile_settings_screen.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -31,7 +33,6 @@ class _HomeScreenState extends State<HomeScreen> {
   final FocusNode _searchFocusNode = FocusNode();
   final GlobalKey _searchSectionKey = GlobalKey();
   int _selectedCardIndex = 0;
-  final Map<String, int> _groupSelection = {};
   String _searchQuery = '';
   String _txFilter = 'Todos';
   bool _showPreviousMonth = false;
@@ -562,12 +563,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final safeIndex =
         groups.isEmpty ? 0 : _selectedCardIndex.clamp(0, groups.length - 1);
     final selectedGroup = groups.isNotEmpty ? groups[safeIndex] : null;
-    final selectedProductIdx = selectedGroup == null
-        ? 0
-        : (_groupSelection[selectedGroup.bankKey] ?? 0)
-            .clamp(0, selectedGroup.accounts.length - 1);
-    final selectedAccount = selectedGroup?.accounts[selectedProductIdx];
-    final hasMultiGroup = groups.any((g) => g.isMultiProduct);
+    final selectedAccount = selectedGroup?.accounts.first;
 
     return Scaffold(
       appBar: AppBar(
@@ -735,58 +731,43 @@ class _HomeScreenState extends State<HomeScreen> {
             // 1. Swipeable account carousel (top-level accounts; sub-accounts appear inside parent)
             if (groups.isNotEmpty) ...[
               SizedBox(
-                height: hasMultiGroup ? 240 : 196,
+                height: 196,
                 child: PageView.builder(
                   controller: _pageController,
                   itemCount: groups.length,
                   onPageChanged: (i) => setState(() => _selectedCardIndex = i),
                   itemBuilder: (context, index) {
                     final group = groups[index];
-                    final selIdx = (_groupSelection[group.bankKey] ?? 0)
-                        .clamp(0, group.accounts.length - 1);
-                    final acc = group.accounts[selIdx];
+                    if (group.isMultiProduct) {
+                      return Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 6),
+                        child: BankEcosystemCardWidget(
+                          group: group,
+                          provider: provider,
+                          onTap: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => BankEcosystemDetailScreen(
+                                  bankKey: group.bankKey,
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                      );
+                    }
+                    final acc = group.accounts.first;
                     final subs = provider.subAccountsFor(acc.id);
                     return Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 6),
-                      child: Column(
-                        children: [
-                          SizedBox(
-                            height: 196,
-                            child: AccountCardWidget(
-                              account: acc,
-                              displayBalanceOverride: subs.isNotEmpty
-                                  ? provider.consolidatedBalanceFor(acc)
-                                  : null,
-                              subAccountCount: subs.length,
-                              onTap: () => _openAccountDetail(context, acc),
-                            ),
-                          ),
-                          if (group.isMultiProduct)
-                            Padding(
-                              padding: const EdgeInsets.only(top: 8),
-                              child: SizedBox(
-                                height: 34,
-                                child: ListView.separated(
-                                  scrollDirection: Axis.horizontal,
-                                  itemCount: group.accounts.length,
-                                  separatorBuilder: (_, _) =>
-                                      const SizedBox(width: 6),
-                                  itemBuilder: (_, i) {
-                                    final p = group.accounts[i];
-                                    return ChoiceChip(
-                                      label: Text(p.name),
-                                      selected: i == selIdx,
-                                      visualDensity: VisualDensity.compact,
-                                      onSelected: (_) => setState(
-                                        () =>
-                                            _groupSelection[group.bankKey] = i,
-                                      ),
-                                    );
-                                  },
-                                ),
-                              ),
-                            ),
-                        ],
+                      child: AccountCardWidget(
+                        account: acc,
+                        displayBalanceOverride: subs.isNotEmpty
+                            ? provider.consolidatedBalanceFor(acc)
+                            : null,
+                        subAccountCount: subs.length,
+                        onTap: () => _openAccountDetail(context, acc),
                       ),
                     );
                   },
@@ -884,7 +865,10 @@ class _HomeScreenState extends State<HomeScreen> {
                                 ),
                               ),
                               Text(
-                                'Tendencia de ${selectedAccount.name}',
+                                selectedGroup != null &&
+                                        selectedGroup.isMultiProduct
+                                    ? 'Tendencia de ${cleanEcosystemBankName(selectedGroup.bankName)}'
+                                    : 'Tendencia de ${selectedAccount.name}',
                                 style: TextStyle(
                                   fontSize: 12,
                                   color: AppColors.textSecondary,
@@ -894,11 +878,21 @@ class _HomeScreenState extends State<HomeScreen> {
                           ),
                           Text(
                             Formatters.mxnMaybeHidden(
-                              selectedAccount.hasCreditFavorBalance
-                                  ? selectedAccount.creditFavorAmount
-                                  : provider.consolidatedBalanceFor(
-                                      selectedAccount,
-                                    ),
+                              selectedGroup != null &&
+                                      selectedGroup.isMultiProduct
+                                  ? (selectedGroup.totalAssets > 0 &&
+                                          selectedGroup.totalDebt > 0
+                                      ? (selectedGroup.totalAssets -
+                                              selectedGroup.totalDebt)
+                                          .abs()
+                                      : (selectedGroup.totalDebt > 0
+                                          ? selectedGroup.totalDebt
+                                          : selectedGroup.totalAssets))
+                                  : (selectedAccount.hasCreditFavorBalance
+                                      ? selectedAccount.creditFavorAmount
+                                      : provider.consolidatedBalanceFor(
+                                          selectedAccount,
+                                        )),
                               hidden,
                             ),
                             style: TextStyle(
