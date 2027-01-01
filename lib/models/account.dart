@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:convert';
 
 enum AccountType {
@@ -812,6 +813,37 @@ class Account {
       return 'Cubre el pago para no generar intereses (evitas aprox. \$${avoidedInterest.toStringAsFixed(0)} en intereses este mes).';
     }
     return 'Sugerido por encima del mínimo para reducir intereses y acortar el plazo.';
+  }
+
+  /// Payment periods per year for loans (52 weekly, 24 biweekly, 12 monthly).
+  int get loanPeriodsPerYear {
+    switch (paymentFrequency) {
+      case LoanPaymentFrequency.weekly:
+        return 52;
+      case LoanPaymentFrequency.biweekly:
+        return 24;
+      case LoanPaymentFrequency.monthly:
+        return 12;
+    }
+  }
+
+  /// Estimated interest accrued per payment period on the remaining balance.
+  double get estimatedInterestPerPeriod {
+    if (annualInterestRate <= 0 || balance <= 0) return 0.0;
+    return balance * (annualInterestRate / 100.0) / loanPeriodsPerYear;
+  }
+
+  /// Estimated remaining payments using the amortization formula with the
+  /// periodic rate of the selected frequency. Falls back to balance / installment
+  /// when the installment doesn't even cover the interest.
+  int? get estimatedRemainingPayments {
+    if (minimumPayment <= 0 || balance <= 0) return null;
+    final r = annualInterestRate / 100.0 / loanPeriodsPerYear;
+    if (r <= 0 || minimumPayment <= r * balance) {
+      return (balance / minimumPayment).ceil();
+    }
+    final n = -math.log(1 - (r * balance / minimumPayment)) / math.log(1 + r);
+    return n.ceil();
   }
 
   Account copyWith({

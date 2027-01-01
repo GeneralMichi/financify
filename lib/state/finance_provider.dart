@@ -1576,8 +1576,23 @@ class FinanceProvider extends ChangeNotifier {
       0,
       credit.totalInstallments > 0 ? credit.totalInstallments : 999,
     );
-    final nextBalance = (credit.remainingBalance - credit.monthlyAmount)
+    var nextBalance = (credit.remainingBalance - credit.monthlyAmount)
         .clamp(0.0, double.infinity);
+
+    // Loans: the installment also reduces the loan account balance (principal part).
+    Account? loan;
+    for (final a in _accounts) {
+      if (a.id == credit.accountId && a.type == AccountType.loan) loan = a;
+    }
+    if (loan != null) {
+      final principal = (credit.monthlyAmount - loan.estimatedInterestPerPeriod)
+          .clamp(0.0, credit.monthlyAmount);
+      final newLoanBalance =
+          (loan.balance - principal).clamp(0.0, double.infinity).toDouble();
+      await saveAccount(loan.copyWith(balance: newLoanBalance));
+      nextBalance = newLoanBalance;
+    }
+
     final stillActive = credit.totalInstallments == 0
         ? nextBalance > 0
         : nextPaid < credit.totalInstallments;

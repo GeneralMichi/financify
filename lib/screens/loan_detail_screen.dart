@@ -138,9 +138,7 @@ class LoanDetailScreen extends StatelessWidget {
         ? (paidAmount / originalAmount).clamp(0.0, 1.0)
         : 0.0;
     final installment = loan.minimumPayment;
-    final estRemainingPayments = (installment > 0 && loan.balance > 0)
-        ? (loan.balance / installment).ceil()
-        : null;
+    final estRemainingPayments = loan.estimatedRemainingPayments;
 
     return Scaffold(
       appBar: AppBar(
@@ -461,6 +459,17 @@ class LoanDetailScreen extends StatelessWidget {
                     label: 'Tasa / CAT anual',
                     value: '${loan.annualInterestRate.toStringAsFixed(1)}%',
                   ),
+                  if (loan.estimatedInterestPerPeriod > 0) ...[
+                    const SizedBox(height: 10),
+                    _LoanRow(
+                      label: 'Interés estimado por periodo',
+                      value: Formatters.mxnMaybeHidden(
+                        loan.estimatedInterestPerPeriod,
+                        hide,
+                      ),
+                      valueColor: AppColors.red,
+                    ),
+                  ],
                   const SizedBox(height: 16),
                   ElevatedButton(
                     onPressed: () => _showPayInstallmentDialog(context, loan),

@@ -83,3 +83,12 @@ It helps you track income and expenses automatically or manually, manage credit 
 3. *(Optional)* To enable automatic bank notification tracking, open **Financify → Profile (top-right) → Bank notification reader → Configure** and grant notification access to Financify.
 
 > **Disclaimer:** All balances, rewards, and projected yields are approximate estimates for personal reference and may vary according to each financial institution's rates, fees, taxes, and billing cycles.
+
+---
+
+## Privacidad / Privacy
+Financify does not collect, send or sell any data. Everything (accounts, transactions, chats, backups) lives only on your device; there are no analytics, ads or external servers. The example names and numbers used in code and tests are fictitious.
+Financify no recopila, envía ni vende datos: todo permanece únicamente en tu dispositivo.
+
+## Licencia / License
+Released under the [MIT License](LICENSE).
