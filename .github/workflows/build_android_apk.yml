@@ -60,7 +60,7 @@ jobs:
           echo "- **Size:** ${APK_MB} MB (${APK_BYTES} bytes)" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload APK artifact
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v7
         with:
           name: financify-android-apk
           path: financify.apk
