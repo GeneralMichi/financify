@@ -110,8 +110,8 @@ class _StatementImportSheetState extends State<StatementImportSheet> {
       if (matchedId == null) {
         for (final a in allAccounts) {
           final sameInst = a.institution.toLowerCase().contains(
-                snap.institution.toLowerCase(),
-              );
+            snap.institution.toLowerCase(),
+          );
           if (sameInst && isCompatible(a, snap) && nameMatches(a)) {
             matchedId = a.id;
             break;
@@ -136,10 +136,12 @@ class _StatementImportSheetState extends State<StatementImportSheet> {
         allowedExtensions: const ['pdf', 'txt', 'csv'],
       );
       if (picked.isEmpty || picked.first.path == null) {
+        if (!mounted) return;
         setState(() => _isParsing = false);
         return;
       }
       final res = await StatementAnalyzer.analyzeFile(picked.first.path!);
+      if (!mounted) return;
       setState(() {
         _result = res;
         _initMultiAccountSelections(res);
@@ -148,9 +150,9 @@ class _StatementImportSheetState extends State<StatementImportSheet> {
         _isParsing = false;
       });
     } catch (e) {
+      if (!mounted) return;
       setState(() {
-        _error =
-            'No se pudo leer el archivo (si el PDF tiene contraseña, desbloquéalo primero o pega el texto).';
+        _error = 'No se pudo leer el archivo (si el PDF tiene contraseña, desbloquéalo primero o pega el texto).';
         _isParsing = false;
       });
     }
@@ -163,11 +165,10 @@ class _StatementImportSheetState extends State<StatementImportSheet> {
       _error = null;
     });
     try {
-      final picked = await FilePicker.pickFiles(
-        type: FileType.image,
-      );
+      final picked = await FilePicker.pickFiles(type: FileType.image);
       final validFiles = picked.where((f) => f.path != null).toList();
       if (validFiles.isEmpty) {
+        if (!mounted) return;
         setState(() {
           _isParsing = false;
           _ocrProgressText = null;
@@ -191,8 +192,9 @@ class _StatementImportSheetState extends State<StatementImportSheet> {
                 'Escaneando captura ${i + 1} de ${toProcess.length}...';
           });
         }
-        final ocrText =
-            await NativeBridge.recognizeTextFromImage(toProcess[i].path!);
+        final ocrText = await NativeBridge.recognizeTextFromImage(
+          toProcess[i].path!,
+        );
         if (ocrText == null || ocrText.trim().isEmpty) continue;
         ocrBlocks.add(ocrText);
 
@@ -235,9 +237,9 @@ class _StatementImportSheetState extends State<StatementImportSheet> {
       }
 
       if (ocrBlocks.isEmpty) {
+        if (!mounted) return;
         setState(() {
-          _error =
-              'No se detectó texto legible en las capturas. Intenta con imágenes más nítidas.';
+          _error = 'No se detectó texto legible en las capturas. Intenta con imágenes más nítidas.';
           _isParsing = false;
           _ocrProgressText = null;
         });
@@ -255,7 +257,8 @@ class _StatementImportSheetState extends State<StatementImportSheet> {
       final res = StatementAnalysisResult(
         bankName: base.bankName,
         lastFourDigits: base.lastFourDigits,
-        isDebitAndSavings: base.isDebitAndSavings || combinedAccounts.isNotEmpty,
+        isDebitAndSavings:
+            base.isDebitAndSavings || combinedAccounts.isNotEmpty,
         currentBalance: base.currentBalance,
         creditLimit: base.creditLimit,
         minimumPayment: base.minimumPayment,
@@ -280,6 +283,7 @@ class _StatementImportSheetState extends State<StatementImportSheet> {
         detectedInstallments: base.detectedInstallments,
       );
 
+      if (!mounted) return;
       setState(() {
         _result = res;
         _initMultiAccountSelections(res);
@@ -299,6 +303,7 @@ class _StatementImportSheetState extends State<StatementImportSheet> {
         );
       }
     } catch (e) {
+      if (!mounted) return;
       setState(() {
         _error = 'Error al escanear las capturas localmente.';
         _isParsing = false;
@@ -322,8 +327,7 @@ class _StatementImportSheetState extends State<StatementImportSheet> {
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<FinanceProvider>();
-    final debtAccounts =
-        provider.accounts.where((a) => a.type.isDebt).toList();
+    final debtAccounts = provider.accounts.where((a) => a.type.isDebt).toList();
 
     return Padding(
       padding: EdgeInsets.only(
@@ -401,8 +405,7 @@ class _StatementImportSheetState extends State<StatementImportSheet> {
                   controller: _pasteCtrl,
                   maxLines: 4,
                   decoration: const InputDecoration(
-                    hintText:
-                        'Ej: BBVA Saldo al corte \$12,400.00 Pago mínimo \$850.00 Pago para no generar intereses \$9,200.00 Fecha límite de pago 20 de enero CAT 68%',
+                    hintText: 'Ej: BBVA Saldo al corte \$12,400.00 Pago mínimo \$850.00 Pago para no generar intereses \$9,200.00 Fecha límite de pago 20 de enero CAT 68%',
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -430,7 +433,9 @@ class _StatementImportSheetState extends State<StatementImportSheet> {
                 decoration: BoxDecoration(
                   color: AppColors.surfaceElevated,
                   borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: AppColors.primary.withValues(alpha: 0.4)),
+                  border: Border.all(
+                    color: AppColors.primary.withValues(alpha: 0.4),
+                  ),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -498,8 +503,9 @@ class _StatementImportSheetState extends State<StatementImportSheet> {
                       ),
                       const SizedBox(height: 10),
                       ..._result!.detectedAccounts.map((snap) {
-                        final isChecked =
-                            _enabledAccountKeys.contains(snap.key);
+                        final isChecked = _enabledAccountKeys.contains(
+                          snap.key,
+                        );
                         final nonDebtAccounts = provider.accounts
                             .where((a) => !a.type.isDebt)
                             .toList();
@@ -572,8 +578,11 @@ class _StatementImportSheetState extends State<StatementImportSheet> {
                               if (isChecked && nonDebtAccounts.isNotEmpty) ...[
                                 const SizedBox(height: 8),
                                 DropdownButtonFormField<String?>(
-                                  initialValue: nonDebtAccounts.any(
-                                          (a) => a.id == currentTarget)
+                                  isExpanded: true,
+                                  initialValue:
+                                      nonDebtAccounts.any(
+                                        (a) => a.id == currentTarget,
+                                      )
                                       ? currentTarget
                                       : null,
                                   isDense: true,
@@ -590,6 +599,8 @@ class _StatementImportSheetState extends State<StatementImportSheet> {
                                       value: null,
                                       child: Text(
                                         '+ Crear: ${snap.suggestedName}',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
                                         style: const TextStyle(fontSize: 12.5),
                                       ),
                                     ),
@@ -598,8 +609,11 @@ class _StatementImportSheetState extends State<StatementImportSheet> {
                                         value: a.id,
                                         child: Text(
                                           'Actualizar: ${a.name}',
-                                          style:
-                                              const TextStyle(fontSize: 12.5),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            fontSize: 12.5,
+                                          ),
                                         ),
                                       ),
                                     ),
@@ -677,14 +691,19 @@ class _StatementImportSheetState extends State<StatementImportSheet> {
                             Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                Text(
-                                  'Pago recomendado',
-                                  style: TextStyle(
-                                    color: AppColors.green,
-                                    fontWeight: FontWeight.w700,
-                                    fontSize: 13,
+                                Expanded(
+                                  child: Text(
+                                    'Pago recomendado',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color: AppColors.green,
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 13,
+                                    ),
                                   ),
                                 ),
+                                const SizedBox(width: 8),
                                 Text(
                                   Formatters.mxn(_result!.recommendedPayment),
                                   style: TextStyle(
@@ -729,7 +748,11 @@ class _StatementImportSheetState extends State<StatementImportSheet> {
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
-                                'Estado de cuenta de periodo anterior${_result!.statementDueDate != null ? ' (venció el ${Formatters.shortDate(_result!.statementDueDate!)})' : _result!.statementPeriodEnd != null ? ' (corte ${Formatters.shortDate(_result!.statementPeriodEnd!)})' : ''}. '
+                                'Estado de cuenta de periodo anterior${_result!.statementDueDate != null
+                                    ? ' (venció el ${Formatters.shortDate(_result!.statementDueDate!)})'
+                                    : _result!.statementPeriodEnd != null
+                                    ? ' (corte ${Formatters.shortDate(_result!.statementPeriodEnd!)})'
+                                    : ''}. '
                                 'Si ya liquidaste este periodo, apaga el interruptor de abajo para no cargarlo como deuda actual.',
                                 style: TextStyle(
                                   color: AppColors.textPrimary,
@@ -816,6 +839,7 @@ class _StatementImportSheetState extends State<StatementImportSheet> {
               const SizedBox(height: 12),
               if (debtAccounts.isNotEmpty && !_result!.isMultiAccount)
                 DropdownButtonFormField<String?>(
+                  isExpanded: true,
                   initialValue: _selectedAccountId,
                   decoration: const InputDecoration(
                     labelText: 'Aplicar a cuenta',
@@ -826,12 +850,12 @@ class _StatementImportSheetState extends State<StatementImportSheet> {
                       value: null,
                       child: Text(
                         _result!.bankName.toLowerCase().contains('préstamo') ||
-                                _result!.bankName
-                                    .toLowerCase()
-                                    .contains('prestamo') ||
-                                _result!.bankName
-                                    .toLowerCase()
-                                    .contains('kueski')
+                                _result!.bankName.toLowerCase().contains(
+                                  'prestamo',
+                                ) ||
+                                _result!.bankName.toLowerCase().contains(
+                                  'kueski',
+                                )
                             ? '+ Crear nuevo préstamo / crédito'
                             : '+ Crear nueva tarjeta de crédito',
                       ),
@@ -847,8 +871,8 @@ class _StatementImportSheetState extends State<StatementImportSheet> {
                 ),
               const SizedBox(height: 16),
               ElevatedButton(
-                onPressed: (_result!.isMultiAccount &&
-                        _enabledAccountKeys.isEmpty)
+                onPressed:
+                    (_result!.isMultiAccount && _enabledAccountKeys.isEmpty)
                     ? null
                     : () async {
                         final saved = await provider.applyStatementAnalysis(
@@ -897,11 +921,7 @@ class _PredictionRow extends StatelessWidget {
   final String value;
   final String? badge;
 
-  const _PredictionRow({
-    required this.label,
-    required this.value,
-    this.badge,
-  });
+  const _PredictionRow({required this.label, required this.value, this.badge});
 
   @override
   Widget build(BuildContext context) {
@@ -910,10 +930,7 @@ class _PredictionRow extends StatelessWidget {
         Expanded(
           child: Text(
             label,
-            style: TextStyle(
-              color: AppColors.textSecondary,
-              fontSize: 13,
-            ),
+            style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
           ),
         ),
         if (badge != null) ...[

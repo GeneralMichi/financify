@@ -91,7 +91,9 @@ class FinancialEngine {
     if (debts.isEmpty || extraAmount <= 0) return [];
 
     if (avalanche) {
-      debts.sort((a, b) => b.annualInterestRate.compareTo(a.annualInterestRate));
+      debts.sort(
+        (a, b) => b.annualInterestRate.compareTo(a.annualInterestRate),
+      );
     } else {
       debts.sort((a, b) => a.balance.compareTo(b.balance));
     }
@@ -139,12 +141,21 @@ class FinancialEngine {
 
     final ordered = List<Account>.from(debts);
     if (avalanche) {
-      ordered.sort((a, b) => b.annualInterestRate.compareTo(a.annualInterestRate));
+      ordered.sort(
+        (a, b) => b.annualInterestRate.compareTo(a.annualInterestRate),
+      );
     } else {
       ordered.sort((a, b) => a.balance.compareTo(b.balance));
     }
 
     final balances = {for (final d in ordered) d.id: d.balance};
+    final initialMonthlyMins = {
+      for (final d in ordered) d.id: _monthlyMinimumFor(d, d.balance),
+    };
+    final totalMonthlyBudget =
+        initialMonthlyMins.values.fold<double>(0.0, (s, v) => s + v) +
+        max(0.0, monthlyExtraBudget);
+
     var months = 0;
     var totalInterest = 0.0;
     var totalPaid = 0.0;
@@ -161,18 +172,20 @@ class FinancialEngine {
         totalInterest += monthlyInterest;
       }
 
-      // 2. Pay minimum payments first
-      var extraPool = max(0.0, monthlyExtraBudget);
+      // 2. Pay minimum payments first (frequency-adjusted for weekly/biweekly loans)
+      var paidThisMonth = 0.0;
       for (final d in ordered) {
         final b = balances[d.id]!;
         if (b <= 0) continue;
-        final minPay = d.minimumPayment > 0 ? d.minimumPayment : max(200.0, b * 0.05);
+        final minPay = _monthlyMinimumFor(d, b);
         final payment = min(b, minPay);
         balances[d.id] = b - payment;
+        paidThisMonth += payment;
         totalPaid += payment;
       }
 
-      // 3. Apply extra budget in strategy priority order
+      // 3. Roll over freed minimums from paid-off debts + extra budget in priority order
+      var extraPool = max(0.0, totalMonthlyBudget - paidThisMonth);
       for (final d in ordered) {
         if (extraPool <= 0) break;
         final b = balances[d.id]!;
@@ -185,11 +198,30 @@ class FinancialEngine {
     }
 
     return DebtPayoffSimulation(
-      strategyName: avalanche ? 'Avalancha (mayor tasa primero)' : 'Bola de Nieve (menor saldo primero)',
+      strategyName: avalanche
+          ? 'Avalancha (mayor tasa primero)'
+          : 'Bola de Nieve (menor saldo primero)',
       monthsToPayoff: months,
       totalInterestPaid: totalInterest,
       totalPaid: totalPaid,
       priorityOrder: ordered.map((d) => d.name).toList(),
     );
+  }
+
+  static double _monthlyMinimumFor(Account d, double currentBalance) {
+    if (d.minimumPayment > 0) {
+      if (d.type == AccountType.loan) {
+        switch (d.paymentFrequency) {
+          case LoanPaymentFrequency.weekly:
+            return d.minimumPayment * (52.0 / 12.0);
+          case LoanPaymentFrequency.biweekly:
+            return d.minimumPayment * 2.0;
+          case LoanPaymentFrequency.monthly:
+            return d.minimumPayment;
+        }
+      }
+      return d.minimumPayment;
+    }
+    return max(200.0, currentBalance * 0.05);
   }
 }

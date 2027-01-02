@@ -57,12 +57,15 @@ class AppPermissionsStatus {
 /// 2. Android POST_NOTIFICATIONS & local scheduled payment reminders
 /// 3. On-device LLM runtimes (Gemini Nano / AICore on Android, Foundation Models / local LLM on iOS)
 class NativeBridge {
-  static const MethodChannel _notifMethod =
-      MethodChannel('com.financify/notifications');
-  static const EventChannel _notifEvents =
-      EventChannel('com.financify/notification_stream');
-  static const MethodChannel _aiMethod =
-      MethodChannel('com.financify/local_ai');
+  static const MethodChannel _notifMethod = MethodChannel(
+    'com.financify/notifications',
+  );
+  static const EventChannel _notifEvents = EventChannel(
+    'com.financify/notification_stream',
+  );
+  static const MethodChannel _aiMethod = MethodChannel(
+    'com.financify/local_ai',
+  );
 
   static bool get isAndroid => !kIsWeb && Platform.isAndroid;
   static bool get isIOS => !kIsWeb && Platform.isIOS;
@@ -161,15 +164,18 @@ class NativeBridge {
   static Future<void> cancelPaymentReminder(int id) async {
     if (!isAndroid) return;
     try {
-      await _notifMethod.invokeMethod<void>('cancelPaymentReminder', {'id': id});
+      await _notifMethod.invokeMethod<void>('cancelPaymentReminder', {
+        'id': id,
+      });
     } catch (_) {}
   }
 
   static Future<bool> isNotificationAccessGranted() async {
     if (!isAndroid) return false;
     try {
-      final result =
-          await _notifMethod.invokeMethod<bool>('isNotificationAccessGranted');
+      final result = await _notifMethod.invokeMethod<bool>(
+        'isNotificationAccessGranted',
+      );
       return result ?? false;
     } catch (_) {
       return false;
@@ -186,7 +192,9 @@ class NativeBridge {
   static Future<void> requestIgnoreBatteryOptimizations() async {
     if (!isAndroid) return;
     try {
-      await _notifMethod.invokeMethod<void>('requestIgnoreBatteryOptimizations');
+      await _notifMethod.invokeMethod<void>(
+        'requestIgnoreBatteryOptimizations',
+      );
     } catch (_) {}
   }
 
@@ -210,17 +218,17 @@ class NativeBridge {
   }
 
   static Future<List<NativeBankNotificationEvent>>
-      drainPendingNotifications() async {
+  drainPendingNotifications() async {
     return _invokeNotificationList('drainPendingNotifications');
   }
 
   static Future<List<NativeBankNotificationEvent>>
-      scanActiveNotifications() async {
+  scanActiveNotifications() async {
     return _invokeNotificationList('scanActiveNotifications');
   }
 
   static Future<List<NativeBankNotificationEvent>>
-      getRecentBankNotifications() async {
+  getRecentBankNotifications() async {
     return _invokeNotificationList('getRecentBankNotifications');
   }
 
@@ -238,8 +246,7 @@ class NativeBridge {
           title: (map['title'] as String?) ?? '',
           text: (map['text'] as String?) ?? '',
           receivedAt: DateTime.fromMillisecondsSinceEpoch(
-            (map['timestamp'] as int?) ??
-                DateTime.now().millisecondsSinceEpoch,
+            (map['timestamp'] as int?) ?? DateTime.now().millisecondsSinceEpoch,
           ),
         );
       }).toList();
@@ -257,19 +264,23 @@ class NativeBridge {
 
   static Stream<NativeBankNotificationEvent> notificationStream() {
     if (!isAndroid) return const Stream.empty();
-    return _notifEvents.receiveBroadcastStream().where((event) {
-      return event is Map && event.containsKey('packageName');
-    }).map((event) {
-      final map = Map<String, dynamic>.from(event as Map);
-      return NativeBankNotificationEvent(
-        packageName: (map['packageName'] as String?) ?? '',
-        title: (map['title'] as String?) ?? '',
-        text: (map['text'] as String?) ?? '',
-        receivedAt: DateTime.fromMillisecondsSinceEpoch(
-          (map['timestamp'] as int?) ?? DateTime.now().millisecondsSinceEpoch,
-        ),
-      );
-    });
+    return _notifEvents
+        .receiveBroadcastStream()
+        .where((event) {
+          return event is Map && event.containsKey('packageName');
+        })
+        .map((event) {
+          final map = Map<String, dynamic>.from(event as Map);
+          return NativeBankNotificationEvent(
+            packageName: (map['packageName'] as String?) ?? '',
+            title: (map['title'] as String?) ?? '',
+            text: (map['text'] as String?) ?? '',
+            receivedAt: DateTime.fromMillisecondsSinceEpoch(
+              (map['timestamp'] as int?) ??
+                  DateTime.now().millisecondsSinceEpoch,
+            ),
+          );
+        });
   }
 
   static Future<LocalAiCapability> detectLocalAiCapability() async {
@@ -279,7 +290,8 @@ class NativeBridge {
       );
       if (res != null) {
         return LocalAiCapability(
-          engineName: (res['engineName'] as String?) ?? 'Motor Financiero Local',
+          engineName:
+              (res['engineName'] as String?) ?? 'Motor Financiero Local',
           isOnDeviceLlmReady: (res['isReady'] as bool?) ?? false,
           platformDetails: (res['details'] as String?) ?? '',
         );
@@ -290,16 +302,14 @@ class NativeBridge {
       return const LocalAiCapability(
         engineName: 'Híbrido (Motor Local + Gemini Nano listo)',
         isOnDeviceLlmReady: false,
-        platformDetails:
-            'Motor determinista activo. Compatible con Gemini Nano (AICore) o Gemma local.',
+        platformDetails: 'Motor determinista activo. Compatible con Gemini Nano (AICore) o Gemma local.',
       );
     }
     if (isIOS) {
       return const LocalAiCapability(
         engineName: 'Híbrido (Motor Local + LLM iOS listo)',
         isOnDeviceLlmReady: false,
-        platformDetails:
-            'Motor determinista activo. Preparado para Foundation Models / llama.cpp (Metal).',
+        platformDetails: 'Motor determinista activo. Preparado para Foundation Models / llama.cpp (Metal).',
       );
     }
     return const LocalAiCapability(

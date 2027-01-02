@@ -91,7 +91,9 @@ class StatementAnalysisResult {
   final double recommendedPayment;
   final String recommendationReason;
   final double annualInterestRate;
+  final bool annualInterestRateDetected;
   final int paymentDueDay;
+  final bool paymentDueDayDetected;
   final DateTime? statementDueDate;
   final DateTime? statementPeriodEnd;
   final double? detectedCashback;
@@ -121,7 +123,9 @@ class StatementAnalysisResult {
     required this.recommendedPayment,
     required this.recommendationReason,
     required this.annualInterestRate,
+    this.annualInterestRateDetected = false,
     required this.paymentDueDay,
+    this.paymentDueDayDetected = false,
     this.statementDueDate,
     this.statementPeriodEnd,
     this.detectedCashback,
@@ -145,7 +149,9 @@ class StatementAnalysisResult {
       return statementDueDate!.isBefore(today);
     }
     if (statementPeriodEnd != null) {
-      return statementPeriodEnd!.isBefore(today.subtract(const Duration(days: 20)));
+      return statementPeriodEnd!.isBefore(
+        today.subtract(const Duration(days: 20)),
+      );
     }
     return false;
   }
@@ -163,31 +169,44 @@ class StatementAnalyzer {
     if (lower.endsWith('.pdf')) {
       final bytes = await file.readAsBytes();
       final document = PdfDocument(inputBytes: bytes);
-      final totalPages = document.pages.count;
-
-      // Fast path for large multi-month PDFs (e.g. 100+ page Revolut history):
-      // grab first page + last month's summary pages so parsing stays instant on mobile.
-      if (totalPages > 15) {
-        final extractor = PdfTextExtractor(document);
-        final firstPage =
-            extractor.extractText(startPageIndex: 0, endPageIndex: 0);
-        if (firstPage.toLowerCase().contains('revolut')) {
-          final collected = <String>[];
-          for (var p = totalPages - 1; p >= 0; p--) {
-            final pageText =
-                extractor.extractText(startPageIndex: p, endPageIndex: p);
-            collected.insert(0, pageText);
-            if (pageText.contains('Resumen del saldo')) break;
-          }
-          text = collected.isNotEmpty ? collected.join('\n') : firstPage;
-        } else {
-          final endIdx = min(totalPages - 1, 9);
-          text = extractor.extractText(startPageIndex: 0, endPageIndex: endIdx);
+      try {
+        final totalPages = document.pages.count;
+        if (totalPages == 0) {
+          return analyzeText('');
         }
-      } else {
-        text = PdfTextExtractor(document).extractText();
+
+        // Fast path for large multi-month PDFs (e.g. 100+ page Revolut history):
+        // grab first page + last month's summary pages so parsing stays instant on mobile.
+        if (totalPages > 15) {
+          final extractor = PdfTextExtractor(document);
+          final firstPage = extractor.extractText(
+            startPageIndex: 0,
+            endPageIndex: 0,
+          );
+          if (firstPage.toLowerCase().contains('revolut')) {
+            final collected = <String>[];
+            for (var p = totalPages - 1; p >= 0; p--) {
+              final pageText = extractor.extractText(
+                startPageIndex: p,
+                endPageIndex: p,
+              );
+              collected.insert(0, pageText);
+              if (pageText.contains('Resumen del saldo')) break;
+            }
+            text = collected.isNotEmpty ? collected.join('\n') : firstPage;
+          } else {
+            final endIdx = min(totalPages - 1, 9);
+            text = extractor.extractText(
+              startPageIndex: 0,
+              endPageIndex: endIdx,
+            );
+          }
+        } else {
+          text = PdfTextExtractor(document).extractText();
+        }
+      } finally {
+        document.dispose();
       }
-      document.dispose();
     } else {
       final bytes = await file.readAsBytes();
       text = utf8.decode(bytes, allowMalformed: true);
@@ -226,37 +245,34 @@ class StatementAnalyzer {
 
     // Multi-account fintech / investment PDFs (Cuenta Nu + Cajitas, Cetesdirecto,
     // Mercado Pago Cuenta Digital + Reservas, Klar / Stori Cuenta+ / Hey Banco)
-    final multiRes = _tryAnalyzeMultiAccountFintechStatement(normalized, bankName);
+    final multiRes = _tryAnalyzeMultiAccountFintechStatement(
+      normalized,
+      bankName,
+    );
     if (multiRes != null) return multiRes;
 
     final lastFour = _extractLastFour(normalized);
 
-    final balance = _extractCurrencyFlexible(
-          normalized,
-          [
-            r'saldo\s+deudor\s+total',
-            r'deuda\s+total',
-            r'saldo\s+total\s+del\s+periodo',
-            r'saldo\s+al\s+corte',
-            r'saldo\s+actual',
-            r'adeudo\s+total',
-            r'saldo\s+total',
-            r'nuevo\s+saldo',
-            r'total\s+a\s+pagar',
-          ],
-          allowZeroAfter: false,
-        ) ??
+    final balance =
+        _extractCurrencyFlexible(normalized, [
+          r'saldo\s+deudor\s+total',
+          r'deuda\s+total',
+          r'saldo\s+total\s+del\s+periodo',
+          r'saldo\s+al\s+corte',
+          r'saldo\s+actual',
+          r'adeudo\s+total',
+          r'saldo\s+total',
+          r'nuevo\s+saldo',
+          r'total\s+a\s+pagar',
+        ], allowZeroAfter: false) ??
         0.0;
 
-    final creditLimit = _extractCurrencyFlexible(
-          normalized,
-          [
-            r'l[ií]mite\s+de\s+cr[eé]dito(?!\s+exclusivo)',
-            r'l[ií]mite\s+fijo',
-            r'l[ií]nea\s+de\s+cr[eé]dito',
-          ],
-          allowZeroAfter: false,
-        ) ??
+    final creditLimit =
+        _extractCurrencyFlexible(normalized, [
+          r'l[ií]mite\s+de\s+cr[eé]dito(?!\s+exclusivo)',
+          r'l[ií]mite\s+fijo',
+          r'l[ií]nea\s+de\s+cr[eé]dito',
+        ], allowZeroAfter: false) ??
         0.0;
 
     final detectedMinPlusInstallments = _extractCurrencyFlexible(normalized, [
@@ -277,17 +293,18 @@ class StatementAnalyzer {
       r'pago\s+total\s+del\s+periodo',
     ]);
 
-    final detectedCat = _extractPercentAfterLabel(normalized, [
-          r'cat\s+promedio',
-          r'\bcat\b',
-          r'tasa\s+de\s+inter[eé]s\s+anual\s+ordinaria',
-          r'tasa\s+de\s+inter[eé]s\s+anual',
-          r'tasa\s+anual\s+ordinaria',
-        ]) ??
-        60.0;
+    final rawDetectedCat = _extractPercentAfterLabel(normalized, [
+      r'cat\s+promedio',
+      r'\bcat\b',
+      r'tasa\s+de\s+inter[eé]s\s+anual\s+ordinaria',
+      r'tasa\s+de\s+inter[eé]s\s+anual',
+      r'tasa\s+anual\s+ordinaria',
+    ]);
+    final detectedCat = rawDetectedCat ?? 60.0;
 
     final dueDate = _extractFullDueDate(normalized);
-    final dueDay = dueDate?.day ?? _extractDueDay(normalized) ?? 15;
+    final rawDueDay = dueDate?.day ?? _extractDueDay(normalized);
+    final dueDay = rawDueDay ?? 15;
     final cashback = _extractCashback(normalized);
     final movements = _extractMovements(normalized);
     final installments = _extractInstallmentPlans(normalized);
@@ -300,14 +317,15 @@ class StatementAnalyzer {
     final effectiveBalance = balance > 0
         ? balance
         : (detectedNoInterest ??
-            (hasStatementSummaryLabels
-                ? movements
-                    .where((m) => !m.isPaymentOrRefund)
-                    .fold<double>(0.0, (sum, m) => sum + m.amount)
-                : 0.0));
+              (hasStatementSummaryLabels
+                  ? movements
+                        .where((m) => !m.isPaymentOrRefund)
+                        .fold<double>(0.0, (sum, m) => sum + m.amount)
+                  : 0.0));
 
     final bool minPredicted = detectedMin == null;
-    final double minimumPayment = detectedMin ??
+    final double minimumPayment =
+        detectedMin ??
         (effectiveBalance > 0
             ? min(effectiveBalance, max(200.0, effectiveBalance * 0.05))
             : 0.0);
@@ -319,14 +337,14 @@ class StatementAnalyzer {
     final String reason;
     if (!noIntPredicted && noInterestPayment == 0.0) {
       recommendedPayment = 0.0;
-      reason =
-          '¡Tu pago del periodo actual ya está cubierto (\$0.00 para no generar intereses)! El saldo restante corresponde a MSI o compras posteriores al corte.';
+      reason = '¡Tu pago del periodo actual ya está cubierto (\$0.00 para no generar intereses)! El saldo restante corresponde a MSI o compras posteriores al corte.';
     } else if (noInterestPayment > 0) {
       recommendedPayment = noInterestPayment;
       final monthlyRate = (detectedCat / 100.0) / 12.0;
       final avoidedInterest =
           max(0.0, noInterestPayment - minimumPayment) * monthlyRate;
-      final msiNote = detectedMinPlusInstallments != null &&
+      final msiNote =
+          detectedMinPlusInstallments != null &&
               detectedMinPlusInstallments > minimumPayment
           ? ' Si no puedes cubrir el total, abona al menos \$${detectedMinPlusInstallments.toStringAsFixed(2)} (mínimo + meses) para no generar intereses sobre tus compras a MSI.'
           : '';
@@ -338,8 +356,7 @@ class StatementAnalyzer {
         effectiveBalance,
         max(minimumPayment * 2.0, effectiveBalance * 0.25),
       );
-      reason =
-          'Abono sugerido superior al mínimo para reducir el capital más rápido y pagar menos intereses.';
+      reason = 'Abono sugerido superior al mínimo para reducir el capital más rápido y pagar menos intereses.';
     } else {
       recommendedPayment = 0.0;
       reason = 'No se detectó saldo adeudado en el documento.';
@@ -358,7 +375,9 @@ class StatementAnalyzer {
       recommendedPayment: recommendedPayment,
       recommendationReason: reason,
       annualInterestRate: detectedCat,
+      annualInterestRateDetected: rawDetectedCat != null,
       paymentDueDay: dueDay,
+      paymentDueDayDetected: rawDueDay != null,
       statementDueDate: dueDate,
       detectedCashback: cashback,
       detectedMovements: movements,
@@ -368,7 +387,8 @@ class StatementAnalyzer {
 
   static StatementAnalysisResult? _tryAnalyzeLoanScreenshot(String text) {
     final lower = text.toLowerCase();
-    final isLoanDetail = lower.contains('detalles del crédito') ||
+    final isLoanDetail =
+        lower.contains('detalles del crédito') ||
         lower.contains('detalles del credito') ||
         lower.contains('monto del crédito') ||
         lower.contains('monto del credito') ||
@@ -379,7 +399,7 @@ class StatementAnalyzer {
     if (!isLoanDetail) return null;
 
     // Identify loan provider (note: "Cuenta receptora: Mercado Pago" is where the money was deposited,
-    // while ID de solicitud "DD002800..." indicates DiDi Préstamos).
+    // while ID de solicitud "DD000000..." indicates DiDi Préstamos).
     String lender = 'Préstamo Personal';
     if (RegExp(r'\bdd0\d{5,}', caseSensitive: false).hasMatch(text) ||
         lower.contains('didi préstamo') ||
@@ -399,30 +419,28 @@ class StatementAnalyzer {
       lender = 'Mercado Crédito';
     }
 
-    final loanPrincipal = _extractCurrencyFlexible(
-          text,
-          [r'monto\s+del\s+cr[eé]dito', r'capital\s+solicitado'],
-          allowZeroAfter: false,
-        ) ??
+    final loanPrincipal =
+        _extractCurrencyFlexible(text, [
+          r'monto\s+del\s+cr[eé]dito',
+          r'capital\s+solicitado',
+        ], allowZeroAfter: false) ??
         0.0;
-    final totalContractAmount = _extractCurrencyFlexible(
-          text,
-          [r'monto\s+pendiente\s+de\s+pago', r'total\s+a\s+pagar'],
-          allowZeroAfter: false,
-        ) ??
+    final totalContractAmount =
+        _extractCurrencyFlexible(text, [
+          r'monto\s+pendiente\s+de\s+pago',
+          r'total\s+a\s+pagar',
+        ], allowZeroAfter: false) ??
         loanPrincipal;
-    final remainingTotal = _extractCurrencyFlexible(
-      text,
-      [r'monto\s+pendiente\s+total', r'saldo\s+pendiente'],
-      allowZeroAfter: true,
-    );
-    final totalPaid = _extractCurrencyFlexible(
-      text,
-      [r'monto\s+total\s+pagado'],
-      allowZeroAfter: true,
-    );
+    final remainingTotal = _extractCurrencyFlexible(text, [
+      r'monto\s+pendiente\s+total',
+      r'saldo\s+pendiente',
+    ], allowZeroAfter: true);
+    final totalPaid = _extractCurrencyFlexible(text, [
+      r'monto\s+total\s+pagado',
+    ], allowZeroAfter: true);
 
-    final effectiveRemaining = remainingTotal ??
+    final effectiveRemaining =
+        remainingTotal ??
         ((totalPaid != null && totalContractAmount > totalPaid)
             ? (totalContractAmount - totalPaid)
             : totalContractAmount);
@@ -431,13 +449,14 @@ class StatementAnalyzer {
       r'periodos?\s+totales[\s|:=]*(\d{1,3})',
       caseSensitive: false,
     ).firstMatch(text);
-    final totalPeriods =
-        periodsMatch != null ? (int.tryParse(periodsMatch.group(1)!) ?? 12) : 12;
+    final totalPeriods = periodsMatch != null
+        ? (int.tryParse(periodsMatch.group(1)!) ?? 12)
+        : 12;
 
     final isBiweekly =
         lower.contains('biweekly') || lower.contains('quincenal');
-    final isWeekly = lower.contains('weekly') && !isBiweekly ||
-        lower.contains('semanal');
+    final isWeekly =
+        lower.contains('weekly') && !isBiweekly || lower.contains('semanal');
 
     final perPeriodPayment = totalPeriods > 0 && totalContractAmount > 0
         ? totalContractAmount / totalPeriods
@@ -445,7 +464,10 @@ class StatementAnalyzer {
 
     int paidPeriods = 0;
     if (totalPaid != null && perPeriodPayment > 0) {
-      paidPeriods = (totalPaid / perPeriodPayment).round().clamp(0, totalPeriods);
+      paidPeriods = (totalPaid / perPeriodPayment).round().clamp(
+        0,
+        totalPeriods,
+      );
     } else if (remainingTotal != null &&
         totalContractAmount > 0 &&
         perPeriodPayment > 0) {
@@ -454,12 +476,10 @@ class StatementAnalyzer {
           .clamp(0, totalPeriods);
     }
 
-    final catVal = _extractPercentAfterLabel(text, [
-          r'cat\s*\([^)]*\)',
-          r'\bcat\b',
-        ]) ??
-        _extractPercentAfterLabel(text, [r'inter[eé]s\s+mensual']) ??
-        60.0;
+    final rawCatVal =
+        _extractPercentAfterLabel(text, [r'cat\s*\([^)]*\)', r'\bcat\b']) ??
+        _extractPercentAfterLabel(text, [r'inter[eé]s\s+mensual']);
+    final catVal = rawCatVal ?? 60.0;
 
     final freqLabel = isBiweekly
         ? 'quincenal'
@@ -470,7 +490,9 @@ class StatementAnalyzer {
 
     final plan = DetectedInstallmentPlan(
       name: '$lender ($freqLabel)',
-      originalAmount: totalContractAmount > 0 ? totalContractAmount : loanPrincipal,
+      originalAmount: totalContractAmount > 0
+          ? totalContractAmount
+          : loanPrincipal,
       remainingBalance: effectiveRemaining,
       monthlyPayment: double.parse(perPeriodPayment.toStringAsFixed(2)),
       paidInstallments: paidPeriods,
@@ -490,7 +512,9 @@ class StatementAnalyzer {
       recommendationReason:
           'Préstamo $lender detectado: saldo pendiente \$${effectiveRemaining.toStringAsFixed(2)} ($paidPeriods de $totalPeriods pagos ${freqLabel}es, ~\$${perPeriodPayment.toStringAsFixed(2)}/$freqLabel, CAT ${catVal.toStringAsFixed(1)}%).',
       annualInterestRate: catVal,
+      annualInterestRateDetected: rawCatVal != null,
       paymentDueDay: 15,
+      paymentDueDayDetected: false,
       detectedMovements: const [],
       detectedInstallments: [plan],
     );
@@ -505,7 +529,8 @@ class StatementAnalyzer {
     final lower = text.toLowerCase();
 
     // 1. Revolut RevPoints screen (e.g. "Premium / 385 / 6 puntos / $100 gastados / Mejorar plan")
-    final isRevPointsScreen = (lower.contains('revpoints') ||
+    final isRevPointsScreen =
+        (lower.contains('revpoints') ||
             lower.contains('mejorar plan') ||
             lower.contains('canjear') ||
             lower.contains('gana revpoints') ||
@@ -521,8 +546,8 @@ class StatementAnalyzer {
         caseSensitive: false,
       ).firstMatch(text);
       final rawPlanName = planMatch?.group(1);
-      final planName = rawPlanName != null &&
-              rawPlanName.toLowerCase().startsWith('est')
+      final planName =
+          rawPlanName != null && rawPlanName.toLowerCase().startsWith('est')
           ? 'Standard'
           : rawPlanName;
 
@@ -538,39 +563,39 @@ class StatementAnalyzer {
 
       final planObj = planName != null
           ? CashbackPresets.revolutPlans
-              .where(
-                (p) => p.name.toLowerCase() == planName.toLowerCase(),
-              )
-              .firstOrNull
+                .where((p) => p.name.toLowerCase() == planName.toLowerCase())
+                .firstOrNull
           : null;
 
       final ptsRate = debitRateMatch != null
           ? double.tryParse(debitRateMatch.group(1)!)
           : (planObj != null
-              ? planObj.debitPointsPer100Mxn
-              : (genericRateMatch != null
-                  ? double.tryParse(genericRateMatch.group(1)!)
-                  : null));
+                ? planObj.debitPointsPer100Mxn
+                : (genericRateMatch != null
+                      ? double.tryParse(genericRateMatch.group(1)!)
+                      : null));
 
       double? pointsBalance;
       final beforeRatePts = RegExp(
-        r'\b([0-9]{1,3}(?:,[0-9]{3})*|[0-9]+)\s*[\n\r\s|]{0,18}\d{1,2}(?:\.\d{1,2})?\s*puntos?\s*/\s*\$?\s*100',
+        r'\b([0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)\s*[\n\r\s|]{0,18}\d{1,2}(?:\.\d{1,2})?\s*puntos?\s*/\s*\$?\s*100',
         caseSensitive: false,
       ).firstMatch(text);
       if (beforeRatePts != null) {
-        pointsBalance =
-            double.tryParse(beforeRatePts.group(1)!.replaceAll(',', ''));
+        pointsBalance = double.tryParse(
+          beforeRatePts.group(1)!.replaceAll(',', ''),
+        );
       }
       if (pointsBalance == null && planMatch != null) {
         final afterPlan = text.substring(planMatch.end);
         // Skip trial dates like "13 ene" and pick standalone point count (e.g. "385")
         final numMatch = RegExp(
-          r'(?<!\d)(?!\d{1,2}\s+(?:ene|feb|mar|abr|may|jun|jul|ago|sep|oct|nov|dic)\b)([0-9]{1,3}(?:,[0-9]{3})*|[0-9]{2,6})(?!\s*%)',
+          r'(?<!\d)(?!\d{1,2}\s+(?:ene|feb|mar|abr|may|jun|jul|ago|sep|oct|nov|dic)\b)([0-9]{1,3}(?:,[0-9]{3})+|[0-9]{2,6})(?!\s*%)',
           caseSensitive: false,
         ).firstMatch(afterPlan);
         if (numMatch != null) {
-          pointsBalance =
-              double.tryParse(numMatch.group(1)!.replaceAll(',', ''));
+          pointsBalance = double.tryParse(
+            numMatch.group(1)!.replaceAll(',', ''),
+          );
         }
       }
 
@@ -614,11 +639,11 @@ class StatementAnalyzer {
         ? (double.tryParse(rateMatch.group(1)!) ?? 13.0)
         : 13.0;
 
-    double balance = _extractCurrencyFlexible(
-          text,
-          [r'saldo\s+actual', r'saldo\s+disponible'],
-          allowZeroAfter: true,
-        ) ??
+    double balance =
+        _extractCurrencyFlexible(text, [
+          r'saldo\s+actual',
+          r'saldo\s+disponible',
+        ], allowZeroAfter: true) ??
         0.0;
 
     // Extract custom pocket/savings title sitting right above the hero balance (e.g. "Debts", "Instant Access Savings")
@@ -637,9 +662,8 @@ class StatementAnalyzer {
         detectedPocketName = candidateName;
       }
       if (balance <= 0) {
-        balance = double.tryParse(
-              namedPocketMatch.group(2)!.replaceAll(',', ''),
-            ) ??
+        balance =
+            double.tryParse(namedPocketMatch.group(2)!.replaceAll(',', '')) ??
             0.0;
       }
     }
@@ -660,9 +684,8 @@ class StatementAnalyzer {
         caseSensitive: false,
       ).firstMatch(text);
       if (beforeRateOrSaldos != null) {
-        balance = double.tryParse(
-              beforeRateOrSaldos.group(1)!.replaceAll(',', ''),
-            ) ??
+        balance =
+            double.tryParse(beforeRateOrSaldos.group(1)!.replaceAll(',', '')) ??
             0.0;
       }
     }
@@ -672,7 +695,8 @@ class StatementAnalyzer {
     // Determine whether this screenshot is from a Savings/Yield pocket or Personal MXN checking
     final hasInterestPaid =
         lower.contains('interés pagado') || lower.contains('interes pagado');
-    final hasSavingsHeader = rateMatch != null ||
+    final hasSavingsHeader =
+        rateMatch != null ||
         lower.contains('obtenido este mes') ||
         lower.contains('progreso este mes');
     final hasSavingsInflow = movements.any((m) {
@@ -687,17 +711,20 @@ class StatementAnalyzer {
       final sIdx = t.indexOf('instant access');
       return sIdx >= 0 && pIdx > sIdx && !m.isPaymentOrRefund;
     });
-    final isSavingsAccount = hasInterestPaid ||
+    final isSavingsAccount =
+        hasInterestPaid ||
         hasSavingsHeader ||
         hasSavingsInflow ||
         hasSavingsOutflow;
 
-    final isCustomPocket = detectedPocketName != null &&
+    final isCustomPocket =
+        detectedPocketName != null &&
         !detectedPocketName.toLowerCase().contains('instant access');
     final pocketSlug = isCustomPocket
-        ? detectedPocketName
-            .toLowerCase()
-            .replaceAll(RegExp(r'[^a-z0-9]+'), '_')
+        ? detectedPocketName.toLowerCase().replaceAll(
+            RegExp(r'[^a-z0-9]+'),
+            '_',
+          )
         : '';
 
     final snapshot = isSavingsAccount
@@ -745,12 +772,13 @@ class StatementAnalyzer {
 
   static StatementAnalysisResult _parseRevolutStatement(String text) {
     // Take the LAST occurrence of "Resumen del saldo" & "Resumen de ganancias"
-    final periodMatches =
-        RegExp(r'Desde\s+[^\n]+hasta\s+[^\n]+', caseSensitive: false)
-            .allMatches(text)
-            .toList();
-    final periodLabel =
-        periodMatches.isNotEmpty ? periodMatches.last.group(0)!.trim() : null;
+    final periodMatches = RegExp(
+      r'Desde\s+[^\n]+hasta\s+[^\n]+',
+      caseSensitive: false,
+    ).allMatches(text).toList();
+    final periodLabel = periodMatches.isNotEmpty
+        ? periodMatches.last.group(0)!.trim()
+        : null;
 
     double debitBalance = 0.0;
     double savingsBalance = 0.0;
@@ -765,7 +793,7 @@ class StatementAnalyzer {
     if (debitMatches.isNotEmpty) {
       debitBalance =
           double.tryParse(debitMatches.last.group(4)!.replaceAll(',', '')) ??
-              0.0;
+          0.0;
     }
 
     final savingsRowRegex = RegExp(
@@ -776,7 +804,7 @@ class StatementAnalyzer {
     if (savingsMatches.isNotEmpty) {
       savingsBalance =
           double.tryParse(savingsMatches.last.group(4)!.replaceAll(',', '')) ??
-              0.0;
+          0.0;
     }
 
     final earningsRegex = RegExp(
@@ -788,10 +816,12 @@ class StatementAnalyzer {
       savingsRate = double.tryParse(earningMatches.last.group(1)!) ?? 13.0;
       savingsInterest =
           double.tryParse(earningMatches.last.group(2)!.replaceAll(',', '')) ??
-              0.0;
+          0.0;
     }
 
-    final last4 = RegExp(r'Tarjeta:\s*\d+\*+(\d{4})').firstMatch(text)?.group(1);
+    final last4 = RegExp(r'Tarjeta:\s*\d+\*+(\d{4})')
+        .firstMatch(text)
+        ?.group(1);
     DateTime? periodEnd;
     if (periodLabel != null) {
       final endMatch = RegExp(
@@ -832,19 +862,25 @@ class StatementAnalyzer {
     final extraPockets = <({String key, String name, double interest})>[];
     for (final entry in pocketCanonicalNames.entries) {
       final low = entry.key;
-      if (low.contains('instant access') || low.contains('rendimientos diarios')) {
+      if (low.contains('instant access') ||
+          low.contains('rendimientos diarios')) {
         continue;
       }
-      final slug = low.replaceAll(RegExp(r'[^a-z0-9]+'), '_').replaceAll(RegExp(r'^_|_$'), '');
+      final slug = low
+          .replaceAll(RegExp(r'[^a-z0-9]+'), '_')
+          .replaceAll(RegExp(r'^_|_$'), '');
       if (slug.isEmpty) continue;
       extraPockets.add((
         key: 'revolut_savings_$slug',
         name: 'Revolut • ${entry.value}',
-        interest: double.parse((pocketInterests[low] ?? 0.0).toStringAsFixed(2)),
+        interest: double.parse(
+          (pocketInterests[low] ?? 0.0).toStringAsFixed(2),
+        ),
       ));
     }
 
-    final mainPocketInterest = pocketInterests['instant access savings'] ??
+    final mainPocketInterest =
+        pocketInterests['instant access savings'] ??
         pocketInterests['rendimientos diarios'] ??
         savingsInterest;
 
@@ -924,7 +960,8 @@ class StatementAnalyzer {
     final lower = text.toLowerCase();
 
     // Never hijack a Credit Card statement
-    final isCreditCard = lower.contains('pago para no generar intereses') ||
+    final isCreditCard =
+        lower.contains('pago para no generar intereses') ||
         lower.contains('pago mínimo') ||
         lower.contains('pago minimo') ||
         lower.contains('límite de crédito') ||
@@ -939,17 +976,16 @@ class StatementAnalyzer {
     if (lower.contains('cetesdirecto') ||
         (lower.contains('bonddia') && lower.contains('cetes'))) {
       resolvedBank = 'Cetesdirecto';
-      final bonddia = _extractCurrencyFlexible(
-        text,
-        [r'bonddia'],
-        allowZeroAfter: false,
-      );
-      final cetes = _extractCurrencyFlexible(
-        text,
-        [r'\bcetes\b(?!directo)', r'udibonos', r'bonos'],
-        allowZeroAfter: false,
-      );
-      detectedRate = _extractPercentAfterLabel(text, [
+      final bonddia = _extractCurrencyFlexible(text, [
+        r'bonddia',
+      ], allowZeroAfter: false);
+      final cetes = _extractCurrencyFlexible(text, [
+        r'\bcetes\b(?!directo)',
+        r'udibonos',
+        r'bonos',
+      ], allowZeroAfter: false);
+      detectedRate =
+          _extractPercentAfterLabel(text, [
             r'tasa(?:\s+anual)?',
             r'rendimiento',
             r'gat\s+nominal',
@@ -985,26 +1021,19 @@ class StatementAnalyzer {
     // 2. Cuenta Nu (Débito + Cajitas Nu)
     else if (bankName == 'Nu México' &&
         (lower.contains('cuenta nu') || lower.contains('cajita'))) {
-      final debitBal = _extractCurrencyFlexible(
-        text,
-        [
-          r'saldo\s+disponible',
-          r'saldo\s+en\s+cuenta\s+nu',
-          r'saldo\s+final\s+disponible',
-        ],
-        allowZeroAfter: true,
-      );
-      final cajitasBal = _extractCurrencyFlexible(
-        text,
-        [
-          r'saldo\s+en\s+cajitas?',
-          r'total\s+en\s+cajitas?',
-          r'cajitas?\s+nu',
-          r'cajitas?',
-        ],
-        allowZeroAfter: false,
-      );
-      detectedRate = _extractPercentAfterLabel(text, [
+      final debitBal = _extractCurrencyFlexible(text, [
+        r'saldo\s+disponible',
+        r'saldo\s+en\s+cuenta\s+nu',
+        r'saldo\s+final\s+disponible',
+      ], allowZeroAfter: true);
+      final cajitasBal = _extractCurrencyFlexible(text, [
+        r'saldo\s+en\s+cajitas?',
+        r'total\s+en\s+cajitas?',
+        r'cajitas?\s+nu',
+        r'cajitas?',
+      ], allowZeroAfter: false);
+      detectedRate =
+          _extractPercentAfterLabel(text, [
             r'tasa\s+anual',
             r'gat\s+nominal',
             r'rendimiento\s+anual',
@@ -1046,28 +1075,21 @@ class StatementAnalyzer {
             lower.contains('inversion') ||
             lower.contains('cuenta+') ||
             lower.contains('ahorro'))) {
-      final debitBal = _extractCurrencyFlexible(
-        text,
-        [
-          r'saldo\s+disponible',
-          r'dinero\s+disponible',
-          r'saldo\s+a\s+la\s+vista',
-          r'saldo\s+final',
-        ],
-        allowZeroAfter: true,
-      );
-      final invBal = _extractCurrencyFlexible(
-        text,
-        [
-          r'reservas?',
-          r'saldo\s+en\s+inversi[oó]n',
-          r'inversi[oó]n\s+a\s+plazo',
-          r'cuenta\+',
-          r'saldo\s+de\s+ahorro',
-        ],
-        allowZeroAfter: false,
-      );
-      detectedRate = _extractPercentAfterLabel(text, [
+      final debitBal = _extractCurrencyFlexible(text, [
+        r'saldo\s+disponible',
+        r'dinero\s+disponible',
+        r'saldo\s+a\s+la\s+vista',
+        r'saldo\s+final',
+      ], allowZeroAfter: true);
+      final invBal = _extractCurrencyFlexible(text, [
+        r'reservas?',
+        r'saldo\s+en\s+inversi[oó]n',
+        r'inversi[oó]n\s+a\s+plazo',
+        r'cuenta\+',
+        r'saldo\s+de\s+ahorro',
+      ], allowZeroAfter: false);
+      detectedRate =
+          _extractPercentAfterLabel(text, [
             r'tasa\s+anual',
             r'gat\s+nominal',
             r'rendimiento',
@@ -1175,14 +1197,17 @@ class StatementAnalyzer {
         var nextIdx = j + 1;
         if (nextIdx < lines.length && moneyRegex.hasMatch(lines[nextIdx])) {
           runningBal = double.tryParse(
-            moneyRegex.firstMatch(lines[nextIdx])!.group(1)!.replaceAll(',', ''),
+            moneyRegex
+                .firstMatch(lines[nextIdx])!
+                .group(1)!
+                .replaceAll(',', ''),
           );
           nextIdx++;
         }
 
         // Capture detail sub-lines right after balance:
-        // "De SISTEMAS LINUX MINIMOS S.A. DE C.V., 03618..., INBURSA"
-        // "A Ana López Martínez, 63818..."
+        // "De Empresa Ejemplo S.A. de C.V., 00000..., INBURSA"
+        // "A María Gómez Ruiz, 00000..."
         // "Concepto: Nomin2aQuinNov26JuanPerezG"
         String? counterparty;
         String? concepto;
@@ -1221,7 +1246,8 @@ class StatementAnalyzer {
           if (prevRunningBalance != null && runningBal != null) {
             isIncoming = runningBal >= prevRunningBalance;
           } else {
-            isIncoming = lower.contains('interés neto pagado') ||
+            isIncoming =
+                lower.contains('interés neto pagado') ||
                 lower.contains('interes neto pagado') ||
                 lower.contains('a rendimientos diarios') ||
                 lower.contains('recibida') ||
@@ -1234,8 +1260,8 @@ class StatementAnalyzer {
           }
 
           // Use actual sender/recipient as title for generic SPEI rows
-          final displayTitle = (lower.startsWith('transferencia spei') &&
-                  counterparty != null)
+          final displayTitle =
+              (lower.startsWith('transferencia spei') && counterparty != null)
               ? counterparty
               : rawDesc;
 
@@ -1317,10 +1343,13 @@ class StatementAnalyzer {
         .where((l) => l.isNotEmpty)
         .toList();
 
-    final installmentRegex =
-        RegExp(r'^(\d{1,2})\s+de\s+(\d{1,2})$', caseSensitive: false);
-    final moneyRegex =
-        RegExp(r'^(?:MXN\$|MX\$|\$)\s*([0-9]{1,3}(?:,[0-9]{3})*\.[0-9]{2}|[0-9]+\.[0-9]{2})$');
+    final installmentRegex = RegExp(
+      r'^(\d{1,2})\s+de\s+(\d{1,2})$',
+      caseSensitive: false,
+    );
+    final moneyRegex = RegExp(
+      r'^(?:MXN\$|MX\$|\$)\s*([0-9]{1,3}(?:,[0-9]{3})*\.[0-9]{2}|[0-9]+\.[0-9]{2})$',
+    );
     final pctRegex = RegExp(r'^([0-9]{1,3}(?:\.[0-9]{1,2})?)%$');
 
     for (var i = 0; i < lines.length; i++) {
@@ -1387,7 +1416,7 @@ class StatementAnalyzer {
   }) {
     const currencyPrefix = r'(?:MXN\$|MX\$|MXN|\$)';
     const numPattern =
-        r'([0-9]{1,3}(?:,[0-9]{3})*(?:\.[0-9]{1,2})?|[0-9]+(?:\.[0-9]{1,2})?)';
+        r'([0-9]{1,3}(?:,[0-9]{3})+(?:\.[0-9]{1,2})?|[0-9]+(?:\.[0-9]{1,2})?)';
 
     double? zeroFallback;
     // 1. Try amount AFTER label (allowing optional footnote number or OCR '|' separator)
@@ -1452,20 +1481,76 @@ class StatementAnalyzer {
   static int? _parseSpanishMonth(String raw) {
     final m = raw.toLowerCase().replaceAll('.', '').trim();
     const map = {
-      'ene': 1, 'enero': 1, 'jan': 1, 'january': 1, '01': 1, '1': 1,
-      'feb': 2, 'febrero': 2, 'february': 2, '02': 2, '2': 2,
-      'mar': 3, 'marzo': 3, 'march': 3, '03': 3, '3': 3,
-      'abr': 4, 'abril': 4, 'apr': 4, 'april': 4, '04': 4, '4': 4,
-      'may': 5, 'mayo': 5, '05': 5, '5': 5,
-      'jun': 6, 'junio': 6, 'june': 6, '06': 6, '6': 6,
-      'jul': 7, 'julio': 7, 'july': 7, '07': 7, '7': 7,
-      'ago': 8, 'agosto': 8, 'aug': 8, 'august': 8, '08': 8, '8': 8,
-      'sep': 9, 'sept': 9, 'septiembre': 9, 'september': 9, '09': 9, '9': 9,
-      'oct': 10, 'octubre': 10, 'october': 10, '10': 10,
-      'nov': 11, 'noviembre': 11, 'november': 11, '11': 11,
-      'dic': 12, 'diciembre': 12, 'dec': 12, 'december': 12, '12': 12,
+      'ene': 1,
+      'enero': 1,
+      'jan': 1,
+      'january': 1,
+      '01': 1,
+      '1': 1,
+      'feb': 2,
+      'febrero': 2,
+      'february': 2,
+      '02': 2,
+      '2': 2,
+      'mar': 3,
+      'marzo': 3,
+      'march': 3,
+      '03': 3,
+      '3': 3,
+      'abr': 4,
+      'abril': 4,
+      'apr': 4,
+      'april': 4,
+      '04': 4,
+      '4': 4,
+      'may': 5,
+      'mayo': 5,
+      '05': 5,
+      '5': 5,
+      'jun': 6,
+      'junio': 6,
+      'june': 6,
+      '06': 6,
+      '6': 6,
+      'jul': 7,
+      'julio': 7,
+      'july': 7,
+      '07': 7,
+      '7': 7,
+      'ago': 8,
+      'agosto': 8,
+      'aug': 8,
+      'august': 8,
+      '08': 8,
+      '8': 8,
+      'sep': 9,
+      'sept': 9,
+      'septiembre': 9,
+      'september': 9,
+      '09': 9,
+      '9': 9,
+      'oct': 10,
+      'octubre': 10,
+      'october': 10,
+      '10': 10,
+      'nov': 11,
+      'noviembre': 11,
+      'november': 11,
+      '11': 11,
+      'dic': 12,
+      'diciembre': 12,
+      'dec': 12,
+      'december': 12,
+      '12': 12,
     };
     return map[m];
+  }
+
+  static DateTime? _validDate(int year, int month, int day) {
+    if (month < 1 || month > 12 || day < 1) return null;
+    final maxDay = DateTime(year, month + 1, 0).day;
+    if (day > maxDay) return null;
+    return DateTime(year, month, day);
   }
 
   static DateTime? _extractFullDueDate(String text) {
@@ -1482,8 +1567,8 @@ class StatementAnalyzer {
     final day = int.tryParse(match.group(1)!);
     final month = _parseSpanishMonth(match.group(2)!);
     final year = int.tryParse(match.group(3)!);
-    if (day != null && month != null && year != null && day >= 1 && day <= 31) {
-      return DateTime(year, month, day);
+    if (day != null && month != null && year != null) {
+      return _validDate(year, month, day);
     }
     return null;
   }
@@ -1494,13 +1579,17 @@ class StatementAnalyzer {
     // "Fecha límite de pago:\n18 DIC. 2026"
     // "Fecha límite de pago: 21 de enero"
     final regex = RegExp(
-      r'(?:fecha\s+l[ií]mite\s+de\s+pago|pague\s+antes\s+del|vence\s+el)(?:[\s:=]*\d{1,2}\s*\n)?[\s:=a-záéíóúñ,]{0,35}(\d{1,2})\s*(?:-|/|de\s+|\s+)(?:ene|feb|mar|abr|may|jun|jul|ago|sep|oct|nov|dic|\d{1,2})',
+      r'(?:fecha\s+l[ií]mite\s+de\s+pago|pague\s+antes\s+del|vence\s+el)(?:[\s:=]*\d{1,2}\s*\n)?[\s:=a-záéíóúñ,]{0,35}(\d{1,2})\s*(?:-|/|de\s+|\s+)(ene|feb|mar|abr|may|jun|jul|ago|sep|oct|nov|dic|\d{1,2})',
       caseSensitive: false,
     );
     final match = regex.firstMatch(text);
     if (match != null) {
       final day = int.tryParse(match.group(1)!);
-      if (day != null && day >= 1 && day <= 31) return day;
+      final month = _parseSpanishMonth(match.group(2)!);
+      if (day != null && month != null && day >= 1) {
+        final maxDay = DateTime(2024, month + 1, 0).day;
+        if (day <= maxDay) return day;
+      }
     }
     return null;
   }
@@ -1538,29 +1627,122 @@ class StatementAnalyzer {
     if (dmy != null) {
       final day = int.tryParse(dmy.group(1)!);
       final month = _parseSpanishMonth(dmy.group(2)!);
-      final year = dmy.group(3) != null
+      final hasExplicitYear = dmy.group(3) != null;
+      final year = hasExplicitYear
           ? int.tryParse(dmy.group(3)!)
           : fallback.year;
-      if (day != null && month != null && year != null && day >= 1 && day <= 31) {
-        return DateTime(year, month, day);
+      if (day != null &&
+          month != null &&
+          year != null &&
+          day >= 1 &&
+          day <= 31) {
+        final maxDay = DateTime(year, month + 1, 0).day;
+        if (day <= maxDay) {
+          var cand = DateTime(year, month, day);
+          if (!hasExplicitYear &&
+              cand.isAfter(fallback.add(const Duration(days: 2)))) {
+            final prevMax = DateTime(year - 1, month + 1, 0).day;
+            cand = DateTime(year - 1, month, day.clamp(1, prevMax));
+          }
+          return cand;
+        }
       }
     }
 
     // "December 14", "December 8", "November 17"
-    final mdy = RegExp(
-      r'\b([a-zA-Z]{3,10})\s+(\d{1,2})(?:,?\s+(20\d{2}))?\b',
-    ).firstMatch(line);
+    final mdy = RegExp(r'\b([a-zA-Z]{3,10})\s+(\d{1,2})(?:,?\s+(20\d{2}))?\b')
+        .firstMatch(line);
     if (mdy != null) {
       final month = _parseSpanishMonth(mdy.group(1)!);
       final day = int.tryParse(mdy.group(2)!);
-      final year = mdy.group(3) != null
+      final hasExplicitYear = mdy.group(3) != null;
+      final year = hasExplicitYear
           ? int.tryParse(mdy.group(3)!)
           : fallback.year;
-      if (day != null && month != null && year != null && day >= 1 && day <= 31) {
-        return DateTime(year, month, day);
+      if (day != null &&
+          month != null &&
+          year != null &&
+          day >= 1 &&
+          day <= 31) {
+        final maxDay = DateTime(year, month + 1, 0).day;
+        if (day <= maxDay) {
+          var cand = DateTime(year, month, day);
+          if (!hasExplicitYear &&
+              cand.isAfter(fallback.add(const Duration(days: 2)))) {
+            final prevMax = DateTime(year - 1, month + 1, 0).day;
+            cand = DateTime(year - 1, month, day.clamp(1, prevMax));
+          }
+          return cand;
+        }
       }
     }
     return null;
+  }
+
+  /// Public wrapper around loose date parsing for tests and callers.
+  static DateTime? parseLooseDate(String line, DateTime fallback) =>
+      _parseLooseDate(line, fallback);
+
+  static DateTime? _parseNumericDate(String raw, DateTime fallback) {
+    final s = raw.trim();
+    // yyyy-MM-dd or yyyy/MM/dd
+    final iso = RegExp(r'^(\d{4})[/-](\d{1,2})[/-](\d{1,2})$').firstMatch(s);
+    if (iso != null) {
+      final y = int.tryParse(iso.group(1)!);
+      final m = int.tryParse(iso.group(2)!);
+      final d = int.tryParse(iso.group(3)!);
+      if (y != null && m != null && d != null && m >= 1 && m <= 12 && d >= 1) {
+        final maxDay = DateTime(y, m + 1, 0).day;
+        if (d <= maxDay) return DateTime(y, m, d);
+      }
+      return null;
+    }
+    // dd/MM/yyyy, dd-MM-yyyy, dd/MM/yy, or dd/MM
+    final dmy = RegExp(r'^(\d{1,2})[/-](\d{1,2})(?:[/-](\d{2,4}))?$')
+        .firstMatch(s);
+    if (dmy != null) {
+      final d = int.tryParse(dmy.group(1)!);
+      final m = int.tryParse(dmy.group(2)!);
+      final hasYear = dmy.group(3) != null;
+      var y = hasYear ? int.tryParse(dmy.group(3)!) : fallback.year;
+      if (y != null && y < 100) y += 2000;
+      if (y != null && m != null && d != null && m >= 1 && m <= 12 && d >= 1) {
+        final maxDay = DateTime(y, m + 1, 0).day;
+        if (d <= maxDay) {
+          var cand = DateTime(y, m, d);
+          if (!hasYear && cand.isAfter(fallback.add(const Duration(days: 2)))) {
+            final prevMax = DateTime(y - 1, m + 1, 0).day;
+            cand = DateTime(y - 1, m, d.clamp(1, prevMax));
+          }
+          return cand;
+        }
+      }
+    }
+    return null;
+  }
+
+  static List<String> _splitCsvRow(String line) {
+    final cols = <String>[];
+    final buf = StringBuffer();
+    var inQuotes = false;
+    for (var i = 0; i < line.length; i++) {
+      final ch = line[i];
+      if (ch == '"') {
+        if (inQuotes && i + 1 < line.length && line[i + 1] == '"') {
+          buf.write('"');
+          i++;
+        } else {
+          inQuotes = !inQuotes;
+        }
+      } else if (ch == ',' && !inQuotes) {
+        cols.add(buf.toString());
+        buf.clear();
+      } else {
+        buf.write(ch);
+      }
+    }
+    cols.add(buf.toString());
+    return cols;
   }
 
   static bool _isNoiseMerchantLine(String title) {
@@ -1631,15 +1813,17 @@ class StatementAnalyzer {
         final amtMatch = signedMoneyRegex.firstMatch(lines[i + 3]);
         if (amtMatch != null) {
           final sign = amtMatch.group(1);
-          final amount =
-              double.tryParse(amtMatch.group(2)!.replaceAll(',', ''));
+          final amount = double.tryParse(
+            amtMatch.group(2)!.replaceAll(',', ''),
+          );
           if (amount != null && amount > 0) {
             final cleanTitle = desc.split(';').first.trim();
-            final date = DateTime(
+            final date = _validDate(
               int.parse(d1.group(1)!),
               int.parse(d1.group(2)!),
               int.parse(d1.group(3)!),
             );
+            if (date == null) continue;
             results.add(
               DetectedStatementMovement(
                 title: cleanTitle.isNotEmpty ? cleanTitle : desc,
@@ -1671,19 +1855,22 @@ class StatementAnalyzer {
         final month = _parseSpanishMonth(d1.group(2)!);
         final year = int.tryParse(d1.group(3)!);
         if (day == null || month == null || year == null) continue;
+        final date = _validDate(year, month, day);
+        if (date == null) continue;
         final desc = lines[i + 2];
         final signLine = lines[i + 3];
         final amtLine = lines[i + 4];
         if (signLine == '+' || signLine == '-' || signLine == '−') {
           final am = plainAmountRegex.firstMatch(amtLine);
-          final amount =
-              am != null ? double.tryParse(am.group(2)!.replaceAll(',', '')) : null;
+          final amount = am != null
+              ? double.tryParse(am.group(2)!.replaceAll(',', ''))
+              : null;
           if (amount != null && amount > 0 && !_isNoiseMerchantLine(desc)) {
             results.add(
               DetectedStatementMovement(
                 title: desc,
                 amount: amount,
-                date: DateTime(year, month, day),
+                date: date,
                 isPaymentOrRefund: signLine == '-' || signLine == '−',
               ),
             );
@@ -1697,7 +1884,7 @@ class StatementAnalyzer {
     if (results.isNotEmpty) return results;
 
     // 1c. DiDi Card PDF format:
-    // "20-11-2026\n7412\nSmartFit\n679.00"
+    // "20-11-2026\n1234\nSmartFit\n679.00"
     final dmyNumRegex = RegExp(r'^(\d{2})-(\d{2})-(20\d{2})$');
     final last4Regex = RegExp(r'^\d{4}$');
     var inPaymentsSection = false;
@@ -1721,11 +1908,14 @@ class StatementAnalyzer {
             year != null &&
             am != null &&
             !_isNoiseMerchantLine(desc)) {
+          final date = _validDate(year, month, day);
+          if (date == null) continue;
           final sign = am.group(1);
           final amount = double.tryParse(am.group(2)!.replaceAll(',', ''));
           if (amount != null && amount > 0) {
             final lowerDesc = desc.toLowerCase();
-            final isPay = inPaymentsSection ||
+            final isPay =
+                inPaymentsSection ||
                 sign == '-' ||
                 sign == '−' ||
                 lowerDesc.contains('pago') ||
@@ -1735,7 +1925,7 @@ class StatementAnalyzer {
               DetectedStatementMovement(
                 title: desc,
                 amount: amount,
-                date: DateTime(year, month, day),
+                date: date,
                 isPaymentOrRefund: isPay,
               ),
             );
@@ -1748,29 +1938,68 @@ class StatementAnalyzer {
 
     if (results.isNotEmpty) return results;
 
-    // 2. Single-line CSV/PDF format: "12/12/2026 OXXO $68.00"
+    // 2. Single-line space-separated PDF/TXT format: "12/12/2026 OXXO $68.00" or "2026-12-12 OXXO -$68.00"
     final singleLineRegex = RegExp(
-      r'^(\d{1,2}[/-]\d{1,2}(?:[/-]\d{2,4})?)\s+(.{3,45}?)\s+(?:MXN\$|MXN|\$)\s*([0-9]{1,3}(?:,[0-9]{3})*\.[0-9]{2}|[0-9]+\.[0-9]{2})$',
+      r'^(\d{4}[/-]\d{1,2}[/-]\d{1,2}|\d{1,2}[/-]\d{1,2}(?:[/-]\d{2,4})?)\s+(.{3,45}?)\s+([+−-])?\s*(?:MXN\$|MXN|\$)\s*([0-9]{1,3}(?:,[0-9]{3})*\.[0-9]{2}|[0-9]+\.[0-9]{2})$',
     );
     final now = DateTime.now();
     for (final line in lines) {
       final match = singleLineRegex.firstMatch(line);
       if (match == null) continue;
+      final parsedDate = _parseNumericDate(match.group(1)!, now);
+      if (parsedDate == null) continue;
       final title = match.group(2)!.trim();
-      final amount = double.tryParse(match.group(3)!.replaceAll(',', ''));
+      final sign = match.group(3);
+      final amount = double.tryParse(match.group(4)!.replaceAll(',', ''));
       if (amount == null || amount <= 0) continue;
       if (_isNoiseMerchantLine(title)) continue;
       results.add(
-        DetectedStatementMovement(title: title, amount: amount, date: now),
+        DetectedStatementMovement(
+          title: title,
+          amount: amount,
+          date: parsedDate,
+          isPaymentOrRefund: sign == '-' || sign == '−',
+        ),
       );
-      if (results.length >= 40) break;
+      if (results.length >= 60) break;
+    }
+
+    if (results.isNotEmpty) return results;
+
+    // 2b. Comma-separated CSV rows: "2026-11-15,OXXO Reforma,68.00" or "15/11/2026,\"Starbucks\",\"-$125.50\""
+    for (final line in lines) {
+      if (!line.contains(',')) continue;
+      final cols = _splitCsvRow(line);
+      if (cols.length < 3) continue;
+      final parsedDate = _parseNumericDate(cols[0].trim(), now);
+      if (parsedDate == null) continue;
+      final title = cols[1].trim();
+      if (title.length < 2 || _isNoiseMerchantLine(title)) continue;
+      final rawAmt = cols[2].trim();
+      final amtMatch = RegExp(
+        r'^([+−-])?\s*(?:MXN\$|MX\$|\$)?\s*([0-9]{1,3}(?:,[0-9]{3})*(?:\.[0-9]{1,2})?|[0-9]+(?:\.[0-9]{1,2})?)$',
+      ).firstMatch(rawAmt);
+      if (amtMatch == null) continue;
+      final sign = amtMatch.group(1);
+      final amount = double.tryParse(amtMatch.group(2)!.replaceAll(',', ''));
+      if (amount == null || amount <= 0) continue;
+      results.add(
+        DetectedStatementMovement(
+          title: title,
+          amount: amount,
+          date: parsedDate,
+          isPaymentOrRefund: sign == '-' || sign == '−',
+        ),
+      );
+      if (results.length >= 60) break;
     }
 
     if (results.isNotEmpty) return results;
 
     // 3. Mobile bank app screenshot OCR format (RappiCard, Revolut, DiDi Card, BBVA, Nu)
     // Rows are typically aligned as "MERCHANT | $551.05" or "MERCHANT | -$50" or "MERCHANT | +$679.00"
-    final isRevolutLike = text.toLowerCase().contains('revolut') ||
+    final isRevolutLike =
+        text.toLowerCase().contains('revolut') ||
         text.toLowerCase().contains('instant access savings') ||
         text.toLowerCase().contains('interés pagado') ||
         text.toLowerCase().contains('interes pagado');
@@ -1781,7 +2010,9 @@ class StatementAnalyzer {
     // have a leading '+' (+ $5.25). On DiDi Card, every purchase has '+$'.
     final hasUnsignedPurchaseRows = lines.any((l) {
       final m = trailingMoneyRegex.firstMatch(l);
-      return m != null && m.group(2) == null && !_isNoiseMerchantLine(m.group(1)!);
+      return m != null &&
+          m.group(2) == null &&
+          !_isNoiseMerchantLine(m.group(1)!);
     });
     DateTime currentDate = DateTime(now.year, now.month, now.day);
 
@@ -1835,7 +2066,8 @@ class StatementAnalyzer {
           txDate = nextDate;
         }
       }
-      final timeMatch = timeRegex.firstMatch(nextLine) ??
+      final timeMatch =
+          timeRegex.firstMatch(nextLine) ??
           timeRegex.firstMatch(line) ??
           (!nextLine2.contains('\$') ? timeRegex.firstMatch(nextLine2) : null);
       // Preserve top-to-bottom order for ties (e.g., two moves at 19:55 or PDF rows without times)
@@ -1843,9 +2075,23 @@ class StatementAnalyzer {
       if (timeMatch != null) {
         final hh = int.parse(timeMatch.group(1)!);
         final mm = int.parse(timeMatch.group(2)!);
-        txDate = DateTime(txDate.year, txDate.month, txDate.day, hh, mm, orderSec);
+        txDate = DateTime(
+          txDate.year,
+          txDate.month,
+          txDate.day,
+          hh,
+          mm,
+          orderSec,
+        );
       } else {
-        txDate = DateTime(txDate.year, txDate.month, txDate.day, 12, 0, orderSec);
+        txDate = DateTime(
+          txDate.year,
+          txDate.month,
+          txDate.day,
+          12,
+          0,
+          orderSec,
+        );
       }
 
       // Determine whether this is a payment/deposit vs expense
@@ -1857,12 +2103,14 @@ class StatementAnalyzer {
         } else if (sign == '-' || sign == '−') {
           isPaymentOrIncome = false;
         } else {
-          isPaymentOrIncome = lowerTitle.contains('from my revolut') ||
+          isPaymentOrIncome =
+              lowerTitle.contains('from my revolut') ||
               lowerTitle.contains('interés pagado') ||
               lowerTitle.contains('interes pagado');
         }
       } else {
-        isPaymentOrIncome = sign == '-' ||
+        isPaymentOrIncome =
+            sign == '-' ||
             sign == '−' ||
             lowerTitle.contains('pago por spei') ||
             lowerTitle.contains('abono') ||

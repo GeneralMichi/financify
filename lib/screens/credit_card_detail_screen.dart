@@ -13,6 +13,7 @@ import '../widgets/account_form_sheet.dart';
 import '../widgets/cashback_category_picker_sheet.dart';
 import '../widgets/formatters.dart';
 import '../widgets/statement_import_sheet.dart';
+import '../widgets/text_controller_scope.dart';
 import '../widgets/transaction_filter_list.dart';
 import '../widgets/transaction_form_sheet.dart';
 
@@ -27,15 +28,11 @@ class CreditCardDetailScreen extends StatelessWidget {
   ) async {
     final provider = context.read<FinanceProvider>();
     final tiers = List<CashbackTier>.from(card.rewardTiers);
-    final labelCtrl = TextEditingController();
-    final rateCtrl = TextEditingController(text: '5');
-    final accumCtrl = TextEditingController(
-      text: card.accumulatedRewards > 0
-          ? (card.accumulatedRewards % 1 == 0
-                ? card.accumulatedRewards.toStringAsFixed(0)
-                : card.accumulatedRewards.toStringAsFixed(2))
-          : '',
-    );
+    final initialAccum = card.accumulatedRewards > 0
+        ? (card.accumulatedRewards % 1 == 0
+              ? card.accumulatedRewards.toStringAsFixed(0)
+              : card.accumulatedRewards.toStringAsFixed(2))
+        : '';
     var rewardType = card.rewardType == RewardType.none
         ? RewardType.cashback
         : card.rewardType;
@@ -49,313 +46,329 @@ class CreditCardDetailScreen extends StatelessWidget {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setModalState) => Padding(
-          padding: EdgeInsets.only(
-            left: 20,
-            right: 20,
-            top: 20,
-            bottom: MediaQuery.of(ctx).viewInsets.bottom + 24,
-          ),
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  'Recompensas y Categorías',
-                  style: TextStyle(
-                    color: AppColors.textPrimary,
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'Sube una captura de tus categorías o saldo de cashback/puntos (RappiCard, Plata, DiDi, BBVA, Santander, etc.).',
-                  style: TextStyle(
-                    color: AppColors.textSecondary,
-                    fontSize: 12,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: AppColors.primary,
-                    side: BorderSide(color: AppColors.primary),
-                    padding: const EdgeInsets.symmetric(vertical: 11),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                  onPressed: scanning
-                      ? null
-                      : () async {
-                          setModalState(() => scanning = true);
-                          try {
-                            final picked = await FilePicker.pickFiles(
-                              type: FileType.image,
-                            );
-                            final path = picked.isNotEmpty
-                                ? picked.first.path
-                                : null;
-                            if (path == null) {
-                              setModalState(() => scanning = false);
-                              return;
-                            }
-                            final ocr =
-                                (await NativeBridge.recognizeTextFromImage(
-                                  path,
-                                )) ??
-                                '';
-                            final parsed =
-                                CashbackScreenshotParser.parseRewardsScreenshot(
-                                  ocr,
-                                );
-                            if (parsed.hasAnything) {
-                              setModalState(() {
-                                if (parsed.tiers.isNotEmpty) {
-                                  tiers
-                                    ..clear()
-                                    ..addAll(parsed.tiers);
-                                }
-                                if (parsed.detectedRewardType != null) {
-                                  rewardType = parsed.detectedRewardType!;
-                                }
-                                if (parsed.accumulatedRewards != null) {
-                                  final v = parsed.accumulatedRewards!;
-                                  accumCtrl.text = v % 1 == 0
-                                      ? v.toStringAsFixed(0)
-                                      : v.toStringAsFixed(2);
-                                }
-                                scanning = false;
-                              });
-                            } else {
-                              setModalState(() => scanning = false);
-                              if (ctx.mounted) {
-                                ScaffoldMessenger.of(ctx).showSnackBar(
-                                  const SnackBar(
-                                    content: Text(
-                                      'No se detectaron categorías ni saldo de cashback/puntos. Intenta con otra captura o edítalo abajo.',
-                                    ),
-                                  ),
-                                );
-                              }
-                            }
-                          } catch (_) {
-                            setModalState(() => scanning = false);
-                          }
-                        },
-                  icon: scanning
-                      ? const SizedBox(
-                          width: 16,
-                          height: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.document_scanner_outlined, size: 18),
-                  label: Text(
-                    scanning
-                        ? 'Leyendo captura...'
-                        : 'Escanear captura de cashback / puntos',
-                  ),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: accumCtrl,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
-                  ),
-                  decoration: InputDecoration(
-                    labelText: rewardType == RewardType.points
-                        ? 'Puntos acumulados actuales'
-                        : 'Cashback acumulado actual (MXN)',
-                    prefixText: rewardType == RewardType.points ? '' : '\$ ',
-                    suffixText: rewardType == RewardType.points ? 'pts' : null,
-                    isDense: true,
-                  ),
-                ),
-                const SizedBox(height: 14),
-                if (tiers.isNotEmpty)
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: List.generate(tiers.length, (i) {
-                      final t = tiers[i];
-                      return InputChip(
-                        label: Text(
-                          '${t.rate.toStringAsFixed(t.rate % 1 == 0 ? 0 : 1)}% ${t.label}',
-                          style: TextStyle(
-                            color: AppColors.textPrimary,
-                            fontSize: 12,
-                          ),
-                        ),
-                        backgroundColor: AppColors.surfaceElevated,
-                        deleteIconColor: AppColors.red,
-                        onDeleted: () => setModalState(() => tiers.removeAt(i)),
-                      );
-                    }),
-                  ),
-                const SizedBox(height: 14),
-                Row(
+      builder: (_) => TextControllerScope(
+        initialTexts: ['', '5', initialAccum],
+        builder: (ctx, controllers) {
+          final labelCtrl = controllers[0];
+          final rateCtrl = controllers[1];
+          final accumCtrl = controllers[2];
+          return StatefulBuilder(
+            builder: (ctx, setModalState) => Padding(
+              padding: EdgeInsets.only(
+                left: 20,
+                right: 20,
+                top: 20,
+                bottom: MediaQuery.of(ctx).viewInsets.bottom + 24,
+              ),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Expanded(
-                      flex: 2,
-                      child: TextField(
-                        controller: labelCtrl,
-                        readOnly: true,
-                        onTap: () async {
-                          final picked = await CashbackCategoryPickerSheet.show(
-                            ctx,
+                    Text(
+                      'Recompensas y Categorías',
+                      style: TextStyle(
+                        color: AppColors.textPrimary,
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Sube una captura de tus categorías o saldo de cashback/puntos (RappiCard, Plata, DiDi, BBVA, Santander, etc.).',
+                      style: TextStyle(
+                        color: AppColors.textSecondary,
+                        fontSize: 12,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AppColors.primary,
+                        side: BorderSide(color: AppColors.primary),
+                        padding: const EdgeInsets.symmetric(vertical: 11),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      onPressed: scanning
+                          ? null
+                          : () async {
+                              setModalState(() => scanning = true);
+                              try {
+                                final picked = await FilePicker.pickFiles(
+                                  type: FileType.image,
+                                );
+                                final path = picked.isNotEmpty
+                                    ? picked.first.path
+                                    : null;
+                                if (path == null) {
+                                  if (ctx.mounted) {
+                                    setModalState(() => scanning = false);
+                                  }
+                                  return;
+                                }
+                                final ocr =
+                                    (await NativeBridge.recognizeTextFromImage(
+                                      path,
+                                    )) ??
+                                    '';
+                                final parsed =
+                                    CashbackScreenshotParser.parseRewardsScreenshot(
+                                      ocr,
+                                    );
+                                if (!ctx.mounted) return;
+                                if (parsed.hasAnything) {
+                                  setModalState(() {
+                                    if (parsed.tiers.isNotEmpty) {
+                                      tiers
+                                        ..clear()
+                                        ..addAll(parsed.tiers);
+                                    }
+                                    if (parsed.detectedRewardType != null) {
+                                      rewardType = parsed.detectedRewardType!;
+                                    }
+                                    if (parsed.accumulatedRewards != null) {
+                                      final v = parsed.accumulatedRewards!;
+                                      accumCtrl.text = v % 1 == 0
+                                          ? v.toStringAsFixed(0)
+                                          : v.toStringAsFixed(2);
+                                    }
+                                    scanning = false;
+                                  });
+                                } else {
+                                  setModalState(() => scanning = false);
+                                  ScaffoldMessenger.of(ctx).showSnackBar(
+                                    const SnackBar(
+                                      content: Text(
+                                        'No se detectaron categorías ni saldo de cashback/puntos. Intenta con otra captura o edítalo abajo.',
+                                      ),
+                                    ),
+                                  );
+                                }
+                              } catch (_) {
+                                if (ctx.mounted) {
+                                  setModalState(() => scanning = false);
+                                }
+                              }
+                            },
+                      icon: scanning
+                          ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(
+                              Icons.document_scanner_outlined,
+                              size: 18,
+                            ),
+                      label: Text(
+                        scanning
+                            ? 'Leyendo captura...'
+                            : 'Escanear captura de cashback / puntos',
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: accumCtrl,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      decoration: InputDecoration(
+                        labelText: rewardType == RewardType.points
+                            ? 'Puntos acumulados actuales'
+                            : 'Cashback acumulado actual (MXN)',
+                        prefixText: rewardType == RewardType.points
+                            ? ''
+                            : '\$ ',
+                        suffixText: rewardType == RewardType.points
+                            ? 'pts'
+                            : null,
+                        isDense: true,
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    if (tiers.isNotEmpty)
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: List.generate(tiers.length, (i) {
+                          final t = tiers[i];
+                          return InputChip(
+                            label: Text(
+                              '${t.rate.toStringAsFixed(t.rate % 1 == 0 ? 0 : 1)}% ${t.label}',
+                              style: TextStyle(
+                                color: AppColors.textPrimary,
+                                fontSize: 12,
+                              ),
+                            ),
+                            backgroundColor: AppColors.surfaceElevated,
+                            deleteIconColor: AppColors.red,
+                            onDeleted: () =>
+                                setModalState(() => tiers.removeAt(i)),
                           );
-                          if (picked != null) {
-                            setModalState(() {
-                              labelCtrl.text = picked.label;
-                            });
-                          }
-                        },
-                        decoration: InputDecoration(
-                          labelText: 'Categoría',
-                          hintText: 'Seleccionar...',
-                          suffixIcon: Icon(
-                            Icons.arrow_drop_down_rounded,
-                            color: AppColors.textSecondary,
+                        }),
+                      ),
+                    const SizedBox(height: 14),
+                    Row(
+                      children: [
+                        Expanded(
+                          flex: 2,
+                          child: TextField(
+                            controller: labelCtrl,
+                            readOnly: true,
+                            onTap: () async {
+                              final picked =
+                                  await CashbackCategoryPickerSheet.show(ctx);
+                              if (picked != null) {
+                                setModalState(() {
+                                  labelCtrl.text = picked.label;
+                                });
+                              }
+                            },
+                            decoration: InputDecoration(
+                              labelText: 'Categoría',
+                              hintText: 'Seleccionar...',
+                              suffixIcon: Icon(
+                                Icons.arrow_drop_down_rounded,
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
                           ),
                         ),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: TextField(
-                        controller: rateCtrl,
-                        keyboardType: const TextInputType.numberWithOptions(
-                          decimal: true,
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: TextField(
+                            controller: rateCtrl,
+                            keyboardType: const TextInputType.numberWithOptions(
+                              decimal: true,
+                            ),
+                            decoration: const InputDecoration(
+                              labelText: '%',
+                              suffixText: '%',
+                            ),
+                          ),
                         ),
-                        decoration: const InputDecoration(
-                          labelText: '%',
-                          suffixText: '%',
+                        const SizedBox(width: 8),
+                        IconButton.filled(
+                          style: IconButton.styleFrom(
+                            backgroundColor: AppColors.primary,
+                            foregroundColor: AppColors.onPrimary,
+                          ),
+                          icon: const Icon(Icons.add_rounded),
+                          onPressed: () {
+                            final lbl = labelCtrl.text.trim();
+                            final r =
+                                double.tryParse(
+                                  rateCtrl.text.replaceAll(',', '.'),
+                                ) ??
+                                0;
+                            if (lbl.isEmpty || r <= 0) return;
+                            final spec = CashbackCategoryCatalog.findByLabel(
+                              lbl,
+                            );
+                            setModalState(() {
+                              tiers.add(
+                                CashbackTier(
+                                  label: lbl,
+                                  rate: r,
+                                  keywords:
+                                      spec?.keywords ?? [lbl.toLowerCase()],
+                                ),
+                              );
+                              labelCtrl.clear();
+                            });
+                          },
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text(
+                        'Recordarme cambiar categorías cada mes',
+                        style: TextStyle(fontSize: 13),
+                      ),
+                      subtitle: Text(
+                        'Útil para tarjetas como Plata Card que renuevan categorías mes a mes',
+                        style: TextStyle(
+                          color: AppColors.textSecondary,
+                          fontSize: 11,
                         ),
                       ),
+                      value: remindMonthly,
+                      onChanged: (v) => setModalState(() => remindMonthly = v),
                     ),
-                    const SizedBox(width: 8),
-                    IconButton.filled(
-                      style: IconButton.styleFrom(
-                        backgroundColor: AppColors.primary,
-                        foregroundColor: AppColors.onPrimary,
-                      ),
-                      icon: const Icon(Icons.add_rounded),
-                      onPressed: () {
-                        final lbl = labelCtrl.text.trim();
-                        final r =
+                    const SizedBox(height: 12),
+                    ElevatedButton(
+                      onPressed: () async {
+                        final pendingLbl = labelCtrl.text.trim();
+                        final pendingRate =
                             double.tryParse(
-                              rateCtrl.text.replaceAll(',', '.'),
+                              rateCtrl.text.replaceAll(',', '.').trim(),
                             ) ??
                             0;
-                        if (lbl.isEmpty || r <= 0) return;
-                        final spec = CashbackCategoryCatalog.findByLabel(lbl);
-                        setModalState(() {
-                          tiers.add(
-                            CashbackTier(
-                              label: lbl,
-                              rate: r,
-                              keywords: spec?.keywords ?? [lbl.toLowerCase()],
-                            ),
+                        if (pendingLbl.isNotEmpty && pendingRate > 0) {
+                          final spec = CashbackCategoryCatalog.findByLabel(
+                            pendingLbl,
                           );
-                          labelCtrl.clear();
-                        });
+                          final normPending = FinanceProvider.normalizeText(
+                            pendingLbl,
+                          );
+                          final existingIdx = tiers.indexWhere(
+                            (t) =>
+                                FinanceProvider.normalizeText(t.label) ==
+                                normPending,
+                          );
+                          final newTier = CashbackTier(
+                            label: pendingLbl,
+                            rate: pendingRate,
+                            keywords:
+                                spec?.keywords ?? [pendingLbl.toLowerCase()],
+                          );
+                          if (existingIdx >= 0) {
+                            tiers[existingIdx] = newTier;
+                          } else {
+                            tiers.add(newTier);
+                          }
+                        }
+                        final now = DateTime.now();
+                        final ym =
+                            '${now.year}-${now.month.toString().padLeft(2, '0')}';
+                        final parsedAccum = double.tryParse(
+                          accumCtrl.text.replaceAll(',', '').trim(),
+                        );
+                        await provider.saveAccount(
+                          card.copyWith(
+                            rewardType: rewardType,
+                            accumulatedRewards:
+                                parsedAccum ?? card.accumulatedRewards,
+                            rewardTiers: tiers,
+                            cashbackCategoriesMonth: ym,
+                          ),
+                        );
+                        await provider.setMonthlyCashbackReminderForAccount(
+                          card.id,
+                          remindMonthly,
+                        );
+                        if (ctx.mounted) Navigator.pop(ctx);
                       },
+                      child: const Text('Guardar recompensas'),
                     ),
                   ],
                 ),
-                const SizedBox(height: 10),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text(
-                    'Recordarme cambiar categorías cada mes',
-                    style: TextStyle(fontSize: 13),
-                  ),
-                  subtitle: Text(
-                    'Útil para tarjetas como Plata Card que renuevan categorías mes a mes',
-                    style: TextStyle(
-                      color: AppColors.textSecondary,
-                      fontSize: 11,
-                    ),
-                  ),
-                  value: remindMonthly,
-                  onChanged: (v) => setModalState(() => remindMonthly = v),
-                ),
-                const SizedBox(height: 12),
-                ElevatedButton(
-                  onPressed: () async {
-                    final pendingLbl = labelCtrl.text.trim();
-                    final pendingRate =
-                        double.tryParse(
-                          rateCtrl.text.replaceAll(',', '.').trim(),
-                        ) ??
-                        0;
-                    if (pendingLbl.isNotEmpty && pendingRate > 0) {
-                      final spec = CashbackCategoryCatalog.findByLabel(
-                        pendingLbl,
-                      );
-                      final normPending = FinanceProvider.normalizeText(
-                        pendingLbl,
-                      );
-                      final existingIdx = tiers.indexWhere(
-                        (t) =>
-                            FinanceProvider.normalizeText(t.label) ==
-                            normPending,
-                      );
-                      final newTier = CashbackTier(
-                        label: pendingLbl,
-                        rate: pendingRate,
-                        keywords: spec?.keywords ?? [pendingLbl.toLowerCase()],
-                      );
-                      if (existingIdx >= 0) {
-                        tiers[existingIdx] = newTier;
-                      } else {
-                        tiers.add(newTier);
-                      }
-                    }
-                    final now = DateTime.now();
-                    final ym =
-                        '${now.year}-${now.month.toString().padLeft(2, '0')}';
-                    final parsedAccum = double.tryParse(
-                      accumCtrl.text.replaceAll(',', '').trim(),
-                    );
-                    await provider.saveAccount(
-                      card.copyWith(
-                        rewardType: rewardType,
-                        accumulatedRewards:
-                            parsedAccum ?? card.accumulatedRewards,
-                        rewardTiers: tiers,
-                        cashbackCategoriesMonth: ym,
-                      ),
-                    );
-                    await provider.setMonthlyCashbackReminderForAccount(
-                      card.id,
-                      remindMonthly,
-                    );
-                    if (ctx.mounted) Navigator.pop(ctx);
-                  },
-                  child: const Text('Guardar recompensas'),
-                ),
-              ],
+              ),
             ),
-          ),
-        ),
+          );
+        },
       ),
     );
-
-    labelCtrl.dispose();
-    rateCtrl.dispose();
-    accumCtrl.dispose();
   }
 
   Future<void> _showPayCardDialog(BuildContext context, Account card) async {
-    final ctrl = TextEditingController(
-      text:
-          (card.recommendedPayment > 0 ? card.recommendedPayment : card.balance)
-              .toStringAsFixed(2),
-    );
+    final initialAmount =
+        (card.recommendedPayment > 0 ? card.recommendedPayment : card.balance)
+            .toStringAsFixed(2);
     final provider = context.read<FinanceProvider>();
     final fundingAccounts = provider.accounts
         .where((a) => !a.type.isDebt)
@@ -366,72 +379,93 @@ class CreditCardDetailScreen extends StatelessWidget {
 
     await showDialog<void>(
       context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDlgState) => AlertDialog(
-          backgroundColor: AppColors.surface,
-          title: Text('Pagar ${card.name}'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: ctrl,
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
-                ),
-                decoration: const InputDecoration(
-                  labelText: 'Monto a abonar (MXN)',
-                  prefixText: '\$ ',
-                ),
-              ),
-              if (fundingAccounts.isNotEmpty) ...[
-                const SizedBox(height: 12),
-                DropdownButtonFormField<String?>(
-                  initialValue: sourceAccountId,
-                  decoration: const InputDecoration(
-                    labelText: 'Descontar de cuenta',
-                  ),
-                  dropdownColor: AppColors.surfaceElevated,
-                  items: [
-                    const DropdownMenuItem<String?>(
-                      value: null,
-                      child: Text('No descontar de otra cuenta'),
+      builder: (_) => TextControllerScope(
+        initialTexts: [initialAmount],
+        builder: (ctx, controllers) {
+          final ctrl = controllers[0];
+          return StatefulBuilder(
+            builder: (ctx, setDlgState) => AlertDialog(
+              backgroundColor: AppColors.surface,
+              title: Text('Pagar ${card.name}'),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextField(
+                    controller: ctrl,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
                     ),
-                    ...fundingAccounts.map(
-                      (a) => DropdownMenuItem<String?>(
-                        value: a.id,
-                        child: Text('${a.name} (${Formatters.mxn(a.balance)})'),
+                    decoration: const InputDecoration(
+                      labelText: 'Monto a abonar (MXN)',
+                      prefixText: '\$ ',
+                    ),
+                  ),
+                  if (fundingAccounts.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    DropdownButtonFormField<String?>(
+                      isExpanded: true,
+                      initialValue: sourceAccountId,
+                      decoration: const InputDecoration(
+                        labelText: 'Descontar de cuenta',
                       ),
+                      dropdownColor: AppColors.surfaceElevated,
+                      items: [
+                        const DropdownMenuItem<String?>(
+                          value: null,
+                          child: Text(
+                            'No descontar de otra cuenta',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        ...fundingAccounts.map(
+                          (a) => DropdownMenuItem<String?>(
+                            value: a.id,
+                            child: Text(
+                              '${a.name} (${Formatters.mxnMaybeHidden(a.balance, provider.hideBalances)})',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ),
+                      ],
+                      onChanged: (v) => setDlgState(() => sourceAccountId = v),
                     ),
                   ],
-                  onChanged: (v) => setDlgState(() => sourceAccountId = v),
+                ],
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  child: const Text('Cancelar'),
+                ),
+                ElevatedButton(
+                  onPressed: () async {
+                    final amt =
+                        double.tryParse(ctrl.text.replaceAll(',', '')) ?? 0;
+                    if (amt <= 0) {
+                      ScaffoldMessenger.of(ctx).showSnackBar(
+                        const SnackBar(
+                          content: Text('Ingresa un monto mayor a \$0.'),
+                        ),
+                      );
+                      return;
+                    }
+                    await provider.registerCreditCardPayment(
+                      card: card,
+                      amount: amt,
+                      sourceAccountId: sourceAccountId,
+                    );
+                    if (ctx.mounted) Navigator.pop(ctx);
+                  },
+                  child: const Text('Registrar pago'),
                 ),
               ],
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('Cancelar'),
             ),
-            ElevatedButton(
-              onPressed: () async {
-                final amt = double.tryParse(ctrl.text.replaceAll(',', '')) ?? 0;
-                if (amt > 0) {
-                  await provider.registerCreditCardPayment(
-                    card: card,
-                    amount: amt,
-                    sourceAccountId: sourceAccountId,
-                  );
-                }
-                if (ctx.mounted) Navigator.pop(ctx);
-              },
-              child: const Text('Registrar pago'),
-            ),
-          ],
-        ),
+          );
+        },
       ),
     );
-    ctrl.dispose();
   }
 
   @override
@@ -552,24 +586,36 @@ class CreditCardDetailScreen extends StatelessWidget {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Text(
-                              'Línea de crédito',
-                              style: TextStyle(
-                                color: AppColors.textPrimary,
-                                fontWeight: FontWeight.w700,
-                                fontSize: 14,
+                            Expanded(
+                              child: Text(
+                                'Línea de crédito',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: AppColors.textPrimary,
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 14,
+                                ),
                               ),
                             ),
-                            Text(
-                              card.hasCreditFavorBalance
-                                  ? 'Saldo a favor: +${Formatters.mxnMaybeHidden(card.creditFavorAmount, provider.hideBalances)}'
-                                  : '${(ratio * 100).toStringAsFixed(0)}% ocupado',
-                              style: TextStyle(
-                                color: card.hasCreditFavorBalance
-                                    ? AppColors.green
-                                    : barColor,
-                                fontWeight: FontWeight.w700,
-                                fontSize: 12,
+                            const SizedBox(width: 8),
+                            Flexible(
+                              child: Text(
+                                card.hasCreditFavorBalance
+                                    ? (provider.hideBalances
+                                          ? 'Saldo a favor: ••••••'
+                                          : 'Saldo a favor: +${Formatters.mxn(card.creditFavorAmount)}')
+                                    : '${(ratio * 100).toStringAsFixed(0)}% ocupado',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                textAlign: TextAlign.end,
+                                style: TextStyle(
+                                  color: card.hasCreditFavorBalance
+                                      ? AppColors.green
+                                      : barColor,
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 12,
+                                ),
                               ),
                             ),
                           ],
@@ -590,21 +636,32 @@ class CreditCardDetailScreen extends StatelessWidget {
                             Expanded(
                               child: _LimitMetric(
                                 label: 'Línea total',
-                                value: Formatters.mxn(card.creditLimit),
+                                value: Formatters.mxnMaybeHidden(
+                                  card.creditLimit,
+                                  provider.hideBalances,
+                                ),
                                 color: AppColors.textPrimary,
                               ),
                             ),
                             Expanded(
                               child: _LimitMetric(
                                 label: 'Ocupado',
-                                value: Formatters.mxn(used),
-                                color: AppColors.red,
+                                value: Formatters.mxnMaybeHidden(
+                                  used,
+                                  provider.hideBalances,
+                                ),
+                                color: card.balance > card.creditLimit
+                                    ? AppColors.red
+                                    : AppColors.textPrimary,
                               ),
                             ),
                             Expanded(
                               child: _LimitMetric(
                                 label: 'Disponible',
-                                value: Formatters.mxn(available),
+                                value: Formatters.mxnMaybeHidden(
+                                  available,
+                                  provider.hideBalances,
+                                ),
                                 color: AppColors.green,
                               ),
                             ),
@@ -645,16 +702,24 @@ class CreditCardDetailScreen extends StatelessWidget {
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              Text(
-                                'Pago recomendado',
-                                style: TextStyle(
-                                  color: AppColors.green,
-                                  fontWeight: FontWeight.w700,
-                                  fontSize: 13,
+                              Expanded(
+                                child: Text(
+                                  'Pago recomendado',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: AppColors.green,
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 13,
+                                  ),
                                 ),
                               ),
+                              const SizedBox(width: 8),
                               Text(
-                                Formatters.mxn(card.recommendedPayment),
+                                Formatters.mxnMaybeHidden(
+                                  card.recommendedPayment,
+                                  provider.hideBalances,
+                                ),
                                 style: TextStyle(
                                   color: AppColors.green,
                                   fontWeight: FontWeight.w800,
@@ -665,7 +730,10 @@ class CreditCardDetailScreen extends StatelessWidget {
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            card.recommendedPaymentReason,
+                            Formatters.maskAmounts(
+                              card.recommendedPaymentReason,
+                              provider.hideBalances,
+                            ),
                             style: TextStyle(
                               color: AppColors.textSecondary,
                               fontSize: 11,
@@ -678,13 +746,19 @@ class CreditCardDetailScreen extends StatelessWidget {
                   ],
                   _InfoRow(
                     label: 'Pago para no generar intereses',
-                    value: Formatters.mxn(card.noInterestPayment),
+                    value: Formatters.mxnMaybeHidden(
+                      card.noInterestPayment,
+                      provider.hideBalances,
+                    ),
                     highlight: true,
                   ),
                   const Divider(height: 22),
                   _InfoRow(
                     label: 'Pago mínimo',
-                    value: Formatters.mxn(card.minimumPayment),
+                    value: Formatters.mxnMaybeHidden(
+                      card.minimumPayment,
+                      provider.hideBalances,
+                    ),
                   ),
                   const SizedBox(height: 8),
                   _InfoRow(
@@ -776,8 +850,13 @@ class CreditCardDetailScreen extends StatelessWidget {
                               const SizedBox(height: 4),
                               Text(
                                 card.rewardType == RewardType.cashback
-                                    ? Formatters.mxn(card.accumulatedRewards)
-                                    : '${card.accumulatedRewards.toStringAsFixed(0)} pts',
+                                    ? Formatters.mxnMaybeHidden(
+                                        card.accumulatedRewards,
+                                        provider.hideBalances,
+                                      )
+                                    : (provider.hideBalances
+                                          ? '•••• pts'
+                                          : '${card.accumulatedRewards.toStringAsFixed(0)} pts'),
                                 style: TextStyle(
                                   color: AppColors.textPrimary,
                                   fontSize: 20,
@@ -806,62 +885,70 @@ class CreditCardDetailScreen extends StatelessWidget {
                           ),
                           tooltip: 'Actualizar Cashback / Puntos',
                           onPressed: () async {
-                            final ctrl = TextEditingController(
-                              text: card.accumulatedRewards.toStringAsFixed(
-                                card.rewardType == RewardType.cashback ? 2 : 0,
-                              ),
-                            );
+                            final initialRewards = card.accumulatedRewards
+                                .toStringAsFixed(
+                                  card.rewardType == RewardType.cashback
+                                      ? 2
+                                      : 0,
+                                );
                             await showDialog<void>(
                               context: context,
-                              builder: (ctx) => AlertDialog(
-                                backgroundColor: AppColors.surface,
-                                title: Text(
-                                  card.rewardType == RewardType.cashback
-                                      ? 'Actualizar Cashback'
-                                      : 'Actualizar Puntos',
-                                ),
-                                content: TextField(
-                                  controller: ctrl,
-                                  keyboardType:
-                                      const TextInputType.numberWithOptions(
-                                        decimal: true,
-                                      ),
-                                  decoration: InputDecoration(
-                                    labelText:
-                                        card.rewardType == RewardType.cashback
-                                        ? 'Cashback disponible (MXN)'
-                                        : 'Puntos disponibles',
-                                    prefixText:
-                                        card.rewardType == RewardType.cashback
-                                        ? '\$ '
-                                        : null,
-                                  ),
-                                ),
-                                actions: [
-                                  TextButton(
-                                    onPressed: () => Navigator.pop(ctx),
-                                    child: const Text('Cancelar'),
-                                  ),
-                                  ElevatedButton(
-                                    onPressed: () async {
-                                      final val = double.tryParse(
-                                        ctrl.text.replaceAll(',', ''),
-                                      );
-                                      if (val != null && val >= 0) {
-                                        await provider.saveAccount(
-                                          card.copyWith(
-                                            accumulatedRewards: val,
+                              builder: (_) => TextControllerScope(
+                                initialTexts: [initialRewards],
+                                builder: (ctx, controllers) {
+                                  final ctrl = controllers[0];
+                                  return AlertDialog(
+                                    backgroundColor: AppColors.surface,
+                                    title: Text(
+                                      card.rewardType == RewardType.cashback
+                                          ? 'Actualizar Cashback'
+                                          : 'Actualizar Puntos',
+                                    ),
+                                    content: TextField(
+                                      controller: ctrl,
+                                      keyboardType:
+                                          const TextInputType.numberWithOptions(
+                                            decimal: true,
                                           ),
-                                        );
-                                      }
-                                      if (ctx.mounted) Navigator.pop(ctx);
-                                    },
-                                    child: const Text('Guardar'),
-                                  ),
-                                ],
+                                      decoration: InputDecoration(
+                                        labelText:
+                                            card.rewardType ==
+                                                RewardType.cashback
+                                            ? 'Cashback disponible (MXN)'
+                                            : 'Puntos disponibles',
+                                        prefixText:
+                                            card.rewardType ==
+                                                RewardType.cashback
+                                            ? '\$ '
+                                            : null,
+                                      ),
+                                    ),
+                                    actions: [
+                                      TextButton(
+                                        onPressed: () => Navigator.pop(ctx),
+                                        child: const Text('Cancelar'),
+                                      ),
+                                      ElevatedButton(
+                                        onPressed: () async {
+                                          final val = double.tryParse(
+                                            ctrl.text.replaceAll(',', ''),
+                                          );
+                                          if (val != null && val >= 0) {
+                                            await provider.saveAccount(
+                                              card.copyWith(
+                                                accumulatedRewards: val,
+                                              ),
+                                            );
+                                          }
+                                          if (ctx.mounted) Navigator.pop(ctx);
+                                        },
+                                        child: const Text('Guardar'),
+                                      ),
+                                    ],
+                                  );
+                                },
                               ),
                             );
-                            ctrl.dispose();
                           },
                         ),
                       ],
@@ -970,21 +1057,30 @@ class CreditCardDetailScreen extends StatelessWidget {
 
             const SizedBox(height: 20),
             Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  'Movimientos',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textPrimary,
+                Expanded(
+                  child: Text(
+                    'Movimientos',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textPrimary,
+                    ),
                   ),
                 ),
-                Text(
-                  'Toca para corregir o eliminar',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: AppColors.textSecondary.withValues(alpha: 0.8),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    'Toca para corregir o eliminar',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.end,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: AppColors.textSecondary.withValues(alpha: 0.8),
+                    ),
                   ),
                 ),
               ],
@@ -1018,16 +1114,26 @@ class _InfoRow extends StatelessWidget {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(
-          label,
-          style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
+        Expanded(
+          child: Text(
+            label,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
+          ),
         ),
-        Text(
-          value,
-          style: TextStyle(
-            color: highlight ? AppColors.primary : AppColors.textPrimary,
-            fontWeight: highlight ? FontWeight.w800 : FontWeight.w600,
-            fontSize: highlight ? 17 : 14,
+        const SizedBox(width: 8),
+        Flexible(
+          child: Text(
+            value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.end,
+            style: TextStyle(
+              color: highlight ? AppColors.primary : AppColors.textPrimary,
+              fontWeight: highlight ? FontWeight.w800 : FontWeight.w600,
+              fontSize: highlight ? 17 : 14,
+            ),
           ),
         ),
       ],

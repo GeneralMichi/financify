@@ -1,15 +1,6 @@
-enum RecurringKind {
-  subscription,
-  activeCredit,
-  fixedIncome,
-}
+enum RecurringKind { subscription, activeCredit, fixedIncome }
 
-enum PaymentFrequency {
-  daily,
-  weekly,
-  biweekly,
-  monthly,
-}
+enum PaymentFrequency { daily, weekly, biweekly, monthly }
 
 extension PaymentFrequencyX on PaymentFrequency {
   String get label {
@@ -92,10 +83,7 @@ extension RecurringKindX on RecurringKind {
   }
 }
 
-enum BiweeklyScheduleMode {
-  every14Days,
-  fixedMonthDays,
-}
+enum BiweeklyScheduleMode { every14Days, fixedMonthDays }
 
 extension BiweeklyScheduleModeX on BiweeklyScheduleMode {
   String get label {
@@ -126,7 +114,8 @@ class RecurringItem {
   final PaymentFrequency frequency;
   final BiweeklyScheduleMode biweeklyMode;
   final int billingDay;
-  final int secondBillingDay; // Used when frequency == biweekly && fixedMonthDays
+  final int
+  secondBillingDay; // Used when frequency == biweekly && fixedMonthDays
   final DateTime? anchorDate; // Used when frequency == biweekly && every14Days
   final String? accountId;
   final String category;
@@ -192,32 +181,50 @@ class RecurringItem {
         final base = anchorDate ?? createdAt;
         final anchor = DateTime(base.year, base.month, base.day);
         final diff = today.difference(anchor).inDays;
-        final rem = diff <= 0 ? 0 : (7 - (diff % 7)) % 7;
-        return today.add(Duration(days: rem));
+        if (diff < 0) return anchor;
+        final rem = (7 - (diff % 7)) % 7;
+        return DateTime(today.year, today.month, today.day + rem);
       case PaymentFrequency.biweekly:
         if (biweeklyMode == BiweeklyScheduleMode.every14Days) {
           final base = anchorDate ?? createdAt;
           final anchor = DateTime(base.year, base.month, base.day);
           final diff = today.difference(anchor).inDays;
-          final rem = diff <= 0 ? 0 : (14 - (diff % 14)) % 14;
-          return today.add(Duration(days: rem));
+          if (diff < 0) return anchor;
+          final rem = (14 - (diff % 14)) % 14;
+          return DateTime(today.year, today.month, today.day + rem);
         }
-        final d1 = billingDay.clamp(1, 28);
-        final d2 = secondBillingDay.clamp(1, 30);
+        final d1 = billingDay.clamp(1, 31);
+        final d2 = secondBillingDay.clamp(1, 31);
         final days = [d1, d2]..sort();
         final maxDayThisMonth = DateTime(today.year, today.month + 1, 0).day;
         for (final d in days) {
-          final cand = DateTime(today.year, today.month, d.clamp(1, maxDayThisMonth));
+          final cand = DateTime(
+            today.year,
+            today.month,
+            d.clamp(1, maxDayThisMonth),
+          );
           if (!cand.isBefore(today)) return cand;
         }
         final nextMonthMax = DateTime(today.year, today.month + 2, 0).day;
-        return DateTime(today.year, today.month + 1, days.first.clamp(1, nextMonthMax));
+        return DateTime(
+          today.year,
+          today.month + 1,
+          days.first.clamp(1, nextMonthMax),
+        );
       case PaymentFrequency.monthly:
         final maxDayThisMonth = DateTime(today.year, today.month + 1, 0).day;
-        final cand = DateTime(today.year, today.month, billingDay.clamp(1, maxDayThisMonth));
+        final cand = DateTime(
+          today.year,
+          today.month,
+          billingDay.clamp(1, maxDayThisMonth),
+        );
         if (!cand.isBefore(today)) return cand;
         final nextMonthMax = DateTime(today.year, today.month + 2, 0).day;
-        return DateTime(today.year, today.month + 1, billingDay.clamp(1, nextMonthMax));
+        return DateTime(
+          today.year,
+          today.month + 1,
+          billingDay.clamp(1, nextMonthMax),
+        );
     }
   }
 
@@ -274,50 +281,51 @@ class RecurringItem {
   }
 
   Map<String, dynamic> toMap() => {
-        'id': id,
-        'name': name,
-        'kind': kind.name,
-        'monthly_amount': monthlyAmount,
-        'frequency': frequency.name,
-        'biweekly_mode': biweeklyMode.name,
-        'billing_day': billingDay,
-        'second_billing_day': secondBillingDay,
-        'anchor_date': anchorDate?.toIso8601String(),
-        'account_id': accountId,
-        'category': category,
-        'total_installments': totalInstallments,
-        'paid_installments': paidInstallments,
-        'total_original_amount': totalOriginalAmount,
-        'remaining_balance': remainingBalance,
-        'interest_rate': interestRate,
-        'is_active': isActive ? 1 : 0,
-        'created_at': createdAt.toIso8601String(),
-      };
+    'id': id,
+    'name': name,
+    'kind': kind.name,
+    'monthly_amount': monthlyAmount,
+    'frequency': frequency.name,
+    'biweekly_mode': biweeklyMode.name,
+    'billing_day': billingDay,
+    'second_billing_day': secondBillingDay,
+    'anchor_date': anchorDate?.toIso8601String(),
+    'account_id': accountId,
+    'category': category,
+    'total_installments': totalInstallments,
+    'paid_installments': paidInstallments,
+    'total_original_amount': totalOriginalAmount,
+    'remaining_balance': remainingBalance,
+    'interest_rate': interestRate,
+    'is_active': isActive ? 1 : 0,
+    'created_at': createdAt.toIso8601String(),
+  };
 
   factory RecurringItem.fromMap(Map<String, dynamic> map) => RecurringItem(
-        id: map['id'] as String,
-        name: map['name'] as String,
-        kind: RecurringKindX.fromString(map['kind'] as String),
-        monthlyAmount: ((map['monthly_amount'] as num?) ?? 0).toDouble(),
-        frequency: PaymentFrequencyX.fromString(map['frequency'] as String?),
-        biweeklyMode:
-            BiweeklyScheduleModeX.fromString(map['biweekly_mode'] as String?),
-        billingDay: (map['billing_day'] as int?) ?? 1,
-        secondBillingDay: (map['second_billing_day'] as int?) ?? 30,
-        anchorDate: map['anchor_date'] != null
-            ? DateTime.tryParse(map['anchor_date'] as String)
-            : null,
-        accountId: map['account_id'] as String?,
-        category: (map['category'] as String?) ?? 'Suscripciones',
-        totalInstallments: (map['total_installments'] as int?) ?? 0,
-        paidInstallments: (map['paid_installments'] as int?) ?? 0,
-        totalOriginalAmount:
-            ((map['total_original_amount'] as num?) ?? 0).toDouble(),
-        remainingBalance: ((map['remaining_balance'] as num?) ?? 0).toDouble(),
-        interestRate: ((map['interest_rate'] as num?) ?? 0).toDouble(),
-        isActive: ((map['is_active'] as int?) ?? 1) == 1,
-        createdAt: DateTime.parse(map['created_at'] as String),
-      );
+    id: map['id'] as String,
+    name: map['name'] as String,
+    kind: RecurringKindX.fromString(map['kind'] as String),
+    monthlyAmount: ((map['monthly_amount'] as num?) ?? 0).toDouble(),
+    frequency: PaymentFrequencyX.fromString(map['frequency'] as String?),
+    biweeklyMode: BiweeklyScheduleModeX.fromString(
+      map['biweekly_mode'] as String?,
+    ),
+    billingDay: (map['billing_day'] as int?) ?? 1,
+    secondBillingDay: (map['second_billing_day'] as int?) ?? 30,
+    anchorDate: map['anchor_date'] != null
+        ? DateTime.tryParse(map['anchor_date'] as String)
+        : null,
+    accountId: map['account_id'] as String?,
+    category: (map['category'] as String?) ?? 'Suscripciones',
+    totalInstallments: (map['total_installments'] as int?) ?? 0,
+    paidInstallments: (map['paid_installments'] as int?) ?? 0,
+    totalOriginalAmount: ((map['total_original_amount'] as num?) ?? 0)
+        .toDouble(),
+    remainingBalance: ((map['remaining_balance'] as num?) ?? 0).toDouble(),
+    interestRate: ((map['interest_rate'] as num?) ?? 0).toDouble(),
+    isActive: ((map['is_active'] as int?) ?? 1) == 1,
+    createdAt: DateTime.parse(map['created_at'] as String),
+  );
 }
 
 /// Detects known recurring subscription merchants and payroll/salary deposits

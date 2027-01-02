@@ -100,15 +100,17 @@ class _TransactionFormSheetState extends State<TransactionFormSheet> {
 
     final isTransfer =
         widget.existing == null && _type == TransactionType.transfer;
-    final personCandidate = widget.existing != null &&
-            provider.bankHolderName.isEmpty
+    final personCandidate =
+        widget.existing != null && provider.bankHolderName.isEmpty
         ? FinanceProvider.extractPersonNameFromTransferTitle(
             widget.existing!.title,
           )
         : null;
-    final isOwnTransfer = widget.existing != null &&
+    final isOwnTransfer =
+        widget.existing != null &&
         provider.isOwnInternalTransfer(widget.existing!);
-    final showDestinationPrompt = widget.existing != null &&
+    final showDestinationPrompt =
+        widget.existing != null &&
         !_dismissedDestinationPrompt &&
         provider.bankHolderName.isNotEmpty &&
         isOwnTransfer &&
@@ -132,16 +134,20 @@ class _TransactionFormSheetState extends State<TransactionFormSheet> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
-                    widget.existing == null
-                        ? (isTransfer
-                            ? 'Transferencia interna'
-                            : 'Nuevo movimiento')
-                        : 'Editar movimiento',
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.textPrimary,
+                  Expanded(
+                    child: Text(
+                      widget.existing == null
+                          ? (isTransfer
+                                ? 'Transferencia interna'
+                                : 'Nuevo movimiento')
+                          : 'Editar movimiento',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textPrimary,
+                      ),
                     ),
                   ),
                   if (widget.existing != null)
@@ -149,8 +155,34 @@ class _TransactionFormSheetState extends State<TransactionFormSheet> {
                       icon: Icon(Icons.delete_outline, color: AppColors.red),
                       tooltip: 'Eliminar movimiento',
                       onPressed: () async {
-                        await provider.deleteTransaction(widget.existing!);
-                        if (context.mounted) Navigator.pop(context);
+                        final ok = await showDialog<bool>(
+                          context: context,
+                          builder: (ctx) => AlertDialog(
+                            backgroundColor: AppColors.surface,
+                            title: const Text('Eliminar movimiento'),
+                            content: Text(
+                              '¿Eliminar "${widget.existing!.title}"?',
+                            ),
+                            actions: [
+                              TextButton(
+                                onPressed: () => Navigator.pop(ctx, false),
+                                child: const Text('Cancelar'),
+                              ),
+                              ElevatedButton(
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: AppColors.red,
+                                  foregroundColor: Colors.white,
+                                ),
+                                onPressed: () => Navigator.pop(ctx, true),
+                                child: const Text('Eliminar'),
+                              ),
+                            ],
+                          ),
+                        );
+                        if (ok == true) {
+                          await provider.deleteTransaction(widget.existing!);
+                          if (context.mounted) Navigator.pop(context);
+                        }
                       },
                     ),
                 ],
@@ -287,9 +319,9 @@ class _TransactionFormSheetState extends State<TransactionFormSheet> {
                                   onPressed: () async {
                                     final created = await provider
                                         .linkOwnTransferToDestination(
-                                      sourceTx: widget.existing!,
-                                      destinationAccount: dest,
-                                    );
+                                          sourceTx: widget.existing!,
+                                          destinationAccount: dest,
+                                        );
                                     if (!context.mounted) return;
                                     ScaffoldMessenger.of(context).showSnackBar(
                                       SnackBar(
@@ -322,7 +354,9 @@ class _TransactionFormSheetState extends State<TransactionFormSheet> {
                 Builder(
                   builder: (_) {
                     final snap = provider.balanceSnapshotFor(widget.existing!);
-                    final txAcc = provider.accountById(widget.existing!.accountId);
+                    final txAcc = provider.accountById(
+                      widget.existing!.accountId,
+                    );
                     if (snap == null || txAcc == null) {
                       return const SizedBox.shrink();
                     }
@@ -330,10 +364,10 @@ class _TransactionFormSheetState extends State<TransactionFormSheet> {
                     final titleLabel = txAcc.type.isInvestmentOrSavings
                         ? 'Rendimientos en ${txAcc.name}'
                         : (txAcc.type.isDebt && txAcc.creditLimit > 0
-                            ? 'Crédito disponible en ${txAcc.name}'
-                            : (txAcc.type.isDebt
-                                ? 'Deuda en ${txAcc.name}'
-                                : 'Saldo en ${txAcc.name}'));
+                              ? 'Crédito disponible en ${txAcc.name}'
+                              : (txAcc.type.isDebt
+                                    ? 'Deuda en ${txAcc.name}'
+                                    : 'Saldo en ${txAcc.name}'));
                     return Container(
                       margin: const EdgeInsets.only(top: 6, bottom: 12),
                       padding: const EdgeInsets.symmetric(
@@ -441,33 +475,51 @@ class _TransactionFormSheetState extends State<TransactionFormSheet> {
                 ),
               const SizedBox(height: 8),
               SegmentedButton<TransactionType>(
+                showSelectedIcon: false,
+                style: SegmentedButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                ),
                 segments: [
                   const ButtonSegment(
                     value: TransactionType.expense,
-                    label: Text('Egreso'),
+                    label: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text('Egreso', maxLines: 1),
+                    ),
                   ),
                   const ButtonSegment(
                     value: TransactionType.income,
-                    label: Text('Ingreso'),
+                    label: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text('Ingreso', maxLines: 1),
+                    ),
                   ),
                   if ((widget.existing == null && accounts.length >= 2) ||
                       _type == TransactionType.transfer)
                     ButtonSegment(
                       value: TransactionType.transfer,
-                      label: Text(
-                        widget.existing == null ? 'Transferir' : 'Traspaso',
+                      label: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          widget.existing == null ? 'Transferir' : 'Traspaso',
+                          maxLines: 1,
+                        ),
                       ),
                     )
                   else
                     const ButtonSegment(
                       value: TransactionType.creditPayment,
-                      label: Text('Pago TDC'),
+                      label: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text('Pago TDC', maxLines: 1),
+                      ),
                     ),
                 ],
                 selected: {
                   _type == TransactionType.interestYield
                       ? TransactionType.income
-                      : _type
+                      : _type,
                 },
                 onSelectionChanged: (s) => setState(() => _type = s.first),
               ),
@@ -479,14 +531,17 @@ class _TransactionFormSheetState extends State<TransactionFormSheet> {
                     labelText: 'Concepto o comercio',
                     hintText: 'Ej. Starbucks, Nómina, Supermercado',
                   ),
-                  validator: (v) =>
-                      (v == null || v.trim().isEmpty) ? 'Ingresa un concepto' : null,
+                  validator: (v) => (v == null || v.trim().isEmpty)
+                      ? 'Ingresa un concepto'
+                      : null,
                 ),
                 const SizedBox(height: 12),
               ],
               TextFormField(
                 controller: _amountCtrl,
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
                 decoration: const InputDecoration(
                   labelText: 'Monto (MXN)',
                   prefixText: '\$ ',
@@ -502,6 +557,7 @@ class _TransactionFormSheetState extends State<TransactionFormSheet> {
               const SizedBox(height: 12),
               if (accounts.isNotEmpty)
                 DropdownButtonFormField<String>(
+                  isExpanded: true,
                   initialValue: _accountId,
                   decoration: InputDecoration(
                     labelText: isTransfer ? 'Cuenta origen' : 'Cuenta',
@@ -539,9 +595,11 @@ class _TransactionFormSheetState extends State<TransactionFormSheet> {
               if (isTransfer && accounts.length >= 2) ...[
                 const SizedBox(height: 12),
                 DropdownButtonFormField<String>(
+                  isExpanded: true,
                   initialValue: _destinationAccountId,
                   decoration: const InputDecoration(
-                    labelText: 'Cuenta destino (ej. Apartado Revolut / Cetes / TDC)',
+                    labelText:
+                        'Cuenta destino (ej. Apartado Revolut / Cetes / TDC)',
                   ),
                   dropdownColor: AppColors.surfaceElevated,
                   borderRadius: BorderRadius.circular(16),
@@ -639,47 +697,50 @@ class _TransactionFormSheetState extends State<TransactionFormSheet> {
                     if (matchCount < 2 && widget.existing == null) {
                       return const SizedBox.shrink();
                     }
-                    final effectiveCount =
-                        matchCount > 0 ? matchCount : 1;
+                    final effectiveCount = matchCount > 0 ? matchCount : 1;
                     if (effectiveCount < 2) {
                       return const SizedBox.shrink();
                     }
-                    return Container(
-                      margin: const EdgeInsets.only(bottom: 4),
-                      decoration: BoxDecoration(
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 4),
+                      child: Material(
                         color: AppColors.surfaceElevated,
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(
-                          color: _applyCategoryToAll
-                              ? AppColors.primary
-                              : AppColors.border,
-                        ),
-                      ),
-                      child: SwitchListTile(
-                        dense: true,
-                        contentPadding:
-                            const EdgeInsets.symmetric(horizontal: 12),
-                        activeThumbColor: AppColors.primary,
-                        title: Text(
-                          _applyCategoryToAll
-                              ? 'Aplicar "$_category" a todas ($effectiveCount)'
-                              : 'Solo esta transacción',
-                          style: TextStyle(
-                            color: AppColors.textPrimary,
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                          side: BorderSide(
+                            color: _applyCategoryToAll
+                                ? AppColors.primary
+                                : AppColors.border,
                           ),
                         ),
-                        subtitle: Text(
-                          'Activa para cambiar la categoría en los $effectiveCount movimientos con este mismo nombre.',
-                          style: TextStyle(
-                            color: AppColors.textSecondary,
-                            fontSize: 11,
+                        clipBehavior: Clip.antiAlias,
+                        child: SwitchListTile(
+                          dense: true,
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 12,
                           ),
+                          activeThumbColor: AppColors.primary,
+                          title: Text(
+                            _applyCategoryToAll
+                                ? 'Aplicar "$_category" a todas ($effectiveCount)'
+                                : 'Solo esta transacción',
+                            style: TextStyle(
+                              color: AppColors.textPrimary,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          subtitle: Text(
+                            'Activa para cambiar la categoría en los $effectiveCount movimientos con este mismo nombre.',
+                            style: TextStyle(
+                              color: AppColors.textSecondary,
+                              fontSize: 11,
+                            ),
+                          ),
+                          value: _applyCategoryToAll,
+                          onChanged: (v) =>
+                              setState(() => _applyCategoryToAll = v),
                         ),
-                        value: _applyCategoryToAll,
-                        onChanged: (v) =>
-                            setState(() => _applyCategoryToAll = v),
                       ),
                     );
                   },
@@ -707,7 +768,7 @@ class _TransactionFormSheetState extends State<TransactionFormSheet> {
                       firstDate: DateTime(2020),
                       lastDate: DateTime.now().add(const Duration(days: 365)),
                     );
-                    if (picked != null) {
+                    if (picked != null && mounted) {
                       setState(() => _date = picked);
                     }
                   },
@@ -716,11 +777,11 @@ class _TransactionFormSheetState extends State<TransactionFormSheet> {
               if (!isTransfer && accounts.length >= 2) ...[
                 const SizedBox(height: 12),
                 DropdownButtonFormField<String?>(
+                  isExpanded: true,
                   initialValue: _linkedOwnAccountId,
                   decoration: const InputDecoration(
                     labelText: 'Vincular a cuenta propia destino (opcional)',
-                    helperText:
-                        'Ej. si esta transferencia a tu nombre fue a Plata, Rappi o DiDi',
+                    helperText: 'Ej. si esta transferencia a tu nombre fue a Plata, Rappi o DiDi',
                   ),
                   dropdownColor: AppColors.surfaceElevated,
                   borderRadius: BorderRadius.circular(16),
@@ -792,11 +853,13 @@ class _TransactionFormSheetState extends State<TransactionFormSheet> {
               const SizedBox(height: 18),
               ElevatedButton(
                 onPressed: () async {
-                  if (!_formKey.currentState!.validate() || _accountId == null) {
+                  if (!_formKey.currentState!.validate() ||
+                      _accountId == null) {
                     return;
                   }
-                  final amount =
-                      double.parse(_amountCtrl.text.replaceAll(',', ''));
+                  final amount = double.parse(
+                    _amountCtrl.text.replaceAll(',', ''),
+                  );
 
                   if (isTransfer) {
                     final from = provider.accountById(_accountId!);
@@ -824,8 +887,8 @@ class _TransactionFormSheetState extends State<TransactionFormSheet> {
                       : _titleCtrl.text.trim();
                   final finalCategory = linkedAcc != null
                       ? (linkedAcc.type.isDebt
-                          ? 'Pago de Tarjeta'
-                          : 'Transferencia')
+                            ? 'Pago de Tarjeta'
+                            : 'Transferencia')
                       : _category;
 
                   final tx = FinanceTransaction(
@@ -879,8 +942,8 @@ class _TransactionFormSheetState extends State<TransactionFormSheet> {
                   isTransfer
                       ? 'Realizar transferencia'
                       : (widget.existing == null
-                          ? 'Guardar movimiento'
-                          : 'Actualizar movimiento'),
+                            ? 'Guardar movimiento'
+                            : 'Actualizar movimiento'),
                 ),
               ),
             ],

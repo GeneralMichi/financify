@@ -53,7 +53,10 @@ class BankEcosystemDetailScreen extends StatelessWidget {
             ? '${acc.paymentScheduleShortLabel} • Cuota ${Formatters.mxnMaybeHidden(acc.minimumPayment, hidden)}'
             : 'Préstamo • ${acc.paymentScheduleShortLabel}';
       case AccountType.creditCard:
-        return 'TDC •••• ${acc.lastFourDigits} • Corte día ${acc.effectiveCutDay}';
+        final digits = acc.lastFourDigits != '0000'
+            ? ' •••• ${acc.lastFourDigits}'
+            : '';
+        return 'TDC$digits • Corte día ${acc.effectiveCutDay}';
       case AccountType.revolutSavings:
       case AccountType.savings:
       case AccountType.cetes:
@@ -61,7 +64,7 @@ class BankEcosystemDetailScreen extends StatelessWidget {
             ? '${acc.annualInterestRate.toStringAsFixed(2)}% anual • ~${Formatters.mxnMaybeHidden(acc.estimatedMonthlyYield, hidden)}/mes'
             : acc.type.label;
       default:
-        return '${acc.type.label}${subsCount > 0 ? ' • $subsCount apartados' : ''}';
+        return '${acc.type.label}${subsCount > 0 ? ' • $subsCount ${subsCount == 1 ? 'apartado' : 'apartados'}' : ''}';
     }
   }
 
@@ -92,10 +95,11 @@ class BankEcosystemDetailScreen extends StatelessWidget {
       }
     }
 
-    final txs = provider.transactions
-        .where((t) => ecoAccountIds.contains(t.accountId))
-        .toList()
-      ..sort((a, b) => b.date.compareTo(a.date));
+    final txs =
+        provider.transactions
+            .where((t) => ecoAccountIds.contains(t.accountId))
+            .toList()
+          ..sort((a, b) => b.date.compareTo(a.date));
 
     final subCount = group.accounts.fold<int>(
       0,
@@ -169,16 +173,23 @@ class BankEcosystemDetailScreen extends StatelessWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  'Productos de $bankTitle ($totalProducts)',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textPrimary,
+                Expanded(
+                  child: Text(
+                    'Productos de $bankTitle ($totalProducts)',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textPrimary,
+                    ),
                   ),
                 ),
                 TextButton.icon(
-                  onPressed: () => AccountFormSheet.show(context),
+                  onPressed: () => AccountFormSheet.show(
+                    context,
+                    initialInstitution: bankTitle,
+                  ),
                   icon: const Icon(Icons.add_rounded, size: 16),
                   label: const Text(
                     'Nuevo producto',
@@ -237,6 +248,7 @@ class BankEcosystemDetailScreen extends StatelessWidget {
                             ),
                             const SizedBox(width: 12),
                             Expanded(
+                              flex: 3,
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
@@ -264,28 +276,68 @@ class BankEcosystemDetailScreen extends StatelessWidget {
                               ),
                             ),
                             const SizedBox(width: 8),
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.end,
-                              children: [
-                                Text(
-                                  Formatters.mxnMaybeHidden(displayBal, hidden),
-                                  style: TextStyle(
-                                    color: isOwed
-                                        ? AppColors.textPrimary
-                                        : AppColors.green,
-                                    fontWeight: FontWeight.w800,
-                                    fontSize: 15,
-                                  ),
-                                ),
-                                if (isOwed)
-                                  Text(
-                                    'Deuda',
-                                    style: TextStyle(
-                                      color: AppColors.textMuted,
-                                      fontSize: 10.5,
+                            Flexible(
+                              flex: 2,
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerRight,
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.end,
+                                  children: [
+                                    Text(
+                                      acc.hasCreditFavorBalance
+                                          ? (hidden
+                                                ? '••••••'
+                                                : '+${Formatters.mxn(displayBal)}')
+                                          : Formatters.mxnMaybeHidden(
+                                              displayBal,
+                                              hidden,
+                                            ),
+                                      maxLines: 1,
+                                      style: TextStyle(
+                                        color:
+                                            (acc.type ==
+                                                    AccountType.creditCard &&
+                                                acc.creditLimit > 0 &&
+                                                acc.balance > acc.creditLimit)
+                                            ? AppColors.red
+                                            : (isOwed
+                                                  ? AppColors.textPrimary
+                                                  : AppColors.green),
+                                        fontWeight: FontWeight.w800,
+                                        fontSize: 15,
+                                      ),
                                     ),
-                                  ),
-                              ],
+                                    if (acc.type == AccountType.creditCard &&
+                                        acc.creditLimit > 0 &&
+                                        acc.balance > acc.creditLimit)
+                                      Text(
+                                        'Sobregirada',
+                                        style: TextStyle(
+                                          color: AppColors.red,
+                                          fontSize: 10.5,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      )
+                                    else if (isOwed)
+                                      Text(
+                                        'Deuda',
+                                        style: TextStyle(
+                                          color: AppColors.textMuted,
+                                          fontSize: 10.5,
+                                        ),
+                                      )
+                                    else if (acc.hasCreditFavorBalance)
+                                      Text(
+                                        'Saldo a favor',
+                                        style: TextStyle(
+                                          color: AppColors.green,
+                                          fontSize: 10.5,
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ),
                             ),
                             const SizedBox(width: 4),
                             Icon(
@@ -390,14 +442,19 @@ class BankEcosystemDetailScreen extends StatelessWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  'Movimientos de $bankTitle',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textPrimary,
+                Expanded(
+                  child: Text(
+                    'Movimientos de $bankTitle',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textPrimary,
+                    ),
                   ),
                 ),
+                const SizedBox(width: 8),
                 Text(
                   'Toca para editar',
                   style: TextStyle(
@@ -410,7 +467,9 @@ class BankEcosystemDetailScreen extends StatelessWidget {
             const SizedBox(height: 10),
             TransactionFilterList(
               transactions: txs,
-              accountType: primaryAccount.type,
+              accountTypeResolver: (tx) =>
+                  provider.accountById(tx.accountId)?.type,
+              showAccountName: true,
               emptyLabel: 'Sin movimientos registrados en $bankTitle.',
             ),
           ],

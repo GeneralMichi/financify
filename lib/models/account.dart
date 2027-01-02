@@ -68,11 +68,7 @@ extension AccountTypeX on AccountType {
 }
 
 /// Payment cadence for loans/credits (e.g. Kueski, DiDi Préstamos, Coppel, etc.).
-enum LoanPaymentFrequency {
-  weekly,
-  biweekly,
-  monthly,
-}
+enum LoanPaymentFrequency { weekly, biweekly, monthly }
 
 extension LoanPaymentFrequencyX on LoanPaymentFrequency {
   String get label {
@@ -154,11 +150,7 @@ extension LoanPaymentFrequencyX on LoanPaymentFrequency {
 }
 
 /// Mutually exclusive rewards model for credit cards.
-enum RewardType {
-  none,
-  cashback,
-  points,
-}
+enum RewardType { none, cashback, points }
 
 extension RewardTypeX on RewardType {
   String get label {
@@ -182,7 +174,8 @@ extension RewardTypeX on RewardType {
 
 /// A single cashback or points rule for a specific category or merchant.
 class CashbackTier {
-  final String label; // e.g. "Rappi / Recargas", "Gasolina", "Telefonía e internet"
+  final String
+  label; // e.g. "Rappi / Recargas", "Gasolina", "Telefonía e internet"
   final double rate; // e.g. 3.0 for 3%
   final List<String> keywords; // optional matching terms
 
@@ -193,18 +186,18 @@ class CashbackTier {
   });
 
   Map<String, dynamic> toMap() => {
-        'label': label,
-        'rate': rate,
-        'keywords': keywords,
-      };
+    'label': label,
+    'rate': rate,
+    'keywords': keywords,
+  };
 
   factory CashbackTier.fromMap(Map<String, dynamic> map) => CashbackTier(
-        label: (map['label'] as String?) ?? '',
-        rate: ((map['rate'] as num?) ?? 0).toDouble(),
-        keywords: ((map['keywords'] as List<dynamic>?) ?? const [])
-            .map((e) => e.toString())
-            .toList(),
-      );
+    label: (map['label'] as String?) ?? '',
+    rate: ((map['rate'] as num?) ?? 0).toDouble(),
+    keywords: ((map['keywords'] as List<dynamic>?) ?? const [])
+        .map((e) => e.toString())
+        .toList(),
+  );
 }
 
 class CashbackPresets {
@@ -226,7 +219,15 @@ class CashbackPresets {
     CashbackTier(
       label: 'Categorías elegidas del mes (x4)',
       rate: 5.0,
-      keywords: ['entretenimiento', 'transporte', 'alimentos', 'compras', 'ropa', 'cine', 'musica'],
+      keywords: [
+        'entretenimiento',
+        'transporte',
+        'alimentos',
+        'compras',
+        'ropa',
+        'cine',
+        'musica',
+      ],
     ),
     CashbackTier(
       label: 'Aliados Plata (Coppel, HP, etc.)',
@@ -239,12 +240,29 @@ class CashbackPresets {
     CashbackTier(
       label: 'Categoría elegible del mes (ej. Telefonía/Internet)',
       rate: 6.0,
-      keywords: ['telcel', 'at&t', 'telmex', 'izzi', 'totalplay', 'telefonia', 'internet'],
+      keywords: [
+        'telcel',
+        'at&t',
+        'telmex',
+        'izzi',
+        'totalplay',
+        'telefonia',
+        'internet',
+      ],
     ),
     CashbackTier(
       label: 'DiDi, Gasolina y Supermercados',
       rate: 2.0,
-      keywords: ['didi', 'gasolina', 'pemex', 'walmart', 'heb', 'soriana', 'supermercado', 'alimentos'],
+      keywords: [
+        'didi',
+        'gasolina',
+        'pemex',
+        'walmart',
+        'heb',
+        'soriana',
+        'supermercado',
+        'alimentos',
+      ],
     ),
   ];
 
@@ -252,12 +270,25 @@ class CashbackPresets {
     CashbackTier(
       label: 'Farmacias',
       rate: 6.0,
-      keywords: ['farmacia', 'del ahorro', 'guadalajara', 'san pablo', 'benavides', 'salud'],
+      keywords: [
+        'farmacia',
+        'del ahorro',
+        'guadalajara',
+        'san pablo',
+        'benavides',
+        'salud',
+      ],
     ),
     CashbackTier(
       label: 'Restaurantes y Entretenimiento',
       rate: 5.0,
-      keywords: ['restaurante', 'alimentos', 'entretenimiento', 'cine', 'starbucks'],
+      keywords: [
+        'restaurante',
+        'alimentos',
+        'entretenimiento',
+        'cine',
+        'starbucks',
+      ],
     ),
     CashbackTier(
       label: 'Gasolineras',
@@ -276,19 +307,25 @@ class CashbackPresets {
   ];
 
   static const List<CashbackTier> heyBanco = [
-    CashbackTier(label: 'Tarjeta virtual', rate: 2.0, keywords: ['amazon', 'mercado libre', 'uber', 'online']),
+    CashbackTier(
+      label: 'Tarjeta virtual',
+      rate: 2.0,
+      keywords: ['amazon', 'mercado libre', 'uber', 'online'],
+    ),
     CashbackTier(label: 'Tarjeta física', rate: 1.0, keywords: ['general']),
   ];
 
   /// Official Revolut Mexico RevPoints earning rates per $100 MXN spent,
   /// separated accurately by Debit vs Credit card for every plan.
   static const List<
-      ({
-        String name,
-        double debitPointsPer100Mxn,
-        double creditPointsPer100Mxn,
-        String detail,
-      })> revolutPlans = [
+    ({
+      String name,
+      double debitPointsPer100Mxn,
+      double creditPointsPer100Mxn,
+      String detail,
+    })
+  >
+  revolutPlans = [
     (
       name: 'Standard',
       debitPointsPer100Mxn: 1.0,
@@ -323,30 +360,18 @@ class CashbackPresets {
 
   /// Automatically resolves default cashback or points rules from a bank or card name.
   static ({RewardType rewardType, double baseRate, List<CashbackTier> tiers})?
-      forBankName(String nameOrInstitution) {
+  forBankName(String nameOrInstitution) {
     final low = nameOrInstitution.toLowerCase();
     if (low.contains('rappi')) {
-      return (
-        rewardType: RewardType.cashback,
-        baseRate: 1.0,
-        tiers: rappiCard,
-      );
+      return (rewardType: RewardType.cashback, baseRate: 1.0, tiers: rappiCard);
     }
     if (low.contains('plata')) {
-      return (
-        rewardType: RewardType.cashback,
-        baseRate: 0.0,
-        tiers: plataCard,
-      );
+      return (rewardType: RewardType.cashback, baseRate: 0.0, tiers: plataCard);
     }
     if (low.contains('didi') &&
         !low.contains('préstamo') &&
         !low.contains('prestamo')) {
-      return (
-        rewardType: RewardType.cashback,
-        baseRate: 1.0,
-        tiers: didiCard,
-      );
+      return (rewardType: RewardType.cashback, baseRate: 1.0, tiers: didiCard);
     }
     if (low.contains('revolut')) {
       return (
@@ -363,11 +388,7 @@ class CashbackPresets {
       );
     }
     if (low.contains('2now') || low.contains('hsbc')) {
-      return (
-        rewardType: RewardType.cashback,
-        baseRate: 2.0,
-        tiers: hsbc2Now,
-      );
+      return (rewardType: RewardType.cashback, baseRate: 2.0, tiers: hsbc2Now);
     }
     if (low.contains('costco')) {
       return (
@@ -377,21 +398,13 @@ class CashbackPresets {
       );
     }
     if (low.contains('hey')) {
-      return (
-        rewardType: RewardType.cashback,
-        baseRate: 1.0,
-        tiers: heyBanco,
-      );
+      return (rewardType: RewardType.cashback, baseRate: 1.0, tiers: heyBanco);
     }
     if (low.contains('bbva')) {
       final rate = low.contains('platin')
           ? 15.0
           : (low.contains('oro') ? 11.0 : 9.0);
-      return (
-        rewardType: RewardType.points,
-        baseRate: rate,
-        tiers: const [],
-      );
+      return (rewardType: RewardType.points, baseRate: rate, tiers: const []);
     }
     if (low.contains('banamex') || low.contains('citibanamex')) {
       return (
@@ -400,12 +413,10 @@ class CashbackPresets {
         tiers: const [],
       );
     }
-    if (low.contains('banorte') || low.contains('oneup') || low.contains('one up')) {
-      return (
-        rewardType: RewardType.points,
-        baseRate: 1.0,
-        tiers: const [],
-      );
+    if (low.contains('banorte') ||
+        low.contains('oneup') ||
+        low.contains('one up')) {
+      return (rewardType: RewardType.points, baseRate: 1.0, tiers: const []);
     }
     if (low.contains('klar')) {
       return (
@@ -447,11 +458,7 @@ class CashbackPresets {
       );
     }
     if (low.contains('amex') || low.contains('american express')) {
-      return (
-        rewardType: RewardType.points,
-        baseRate: 5.0,
-        tiers: const [],
-      );
+      return (rewardType: RewardType.points, baseRate: 5.0, tiers: const []);
     }
     return null;
   }
@@ -472,8 +479,10 @@ class Account {
   final double annualInterestRate; // CAT or investment annual yield %
   final int paymentDueDay;
   final int statementCutDay; // 1..31; 0 = auto-estimated from paymentDueDay
-  final LoanPaymentFrequency paymentFrequency; // weekly / biweekly / monthly (loans)
-  final int secondPaymentDueDay; // 1..31; used when loan paymentFrequency == biweekly
+  final LoanPaymentFrequency
+  paymentFrequency; // weekly / biweekly / monthly (loans)
+  final int
+  secondPaymentDueDay; // 1..31; used when loan paymentFrequency == biweekly
 
   // Mutually exclusive rewards for credit cards
   final RewardType rewardType;
@@ -625,8 +634,8 @@ class Account {
   /// Available credit line (includes any credit balance in favor of the user).
   double get availableCredit =>
       type == AccountType.creditCard && creditLimit > 0
-          ? (creditLimit - balance).clamp(0.0, double.infinity)
-          : 0.0;
+      ? (creditLimit - balance).clamp(0.0, double.infinity)
+      : 0.0;
 
   /// True by default ONLY for cards that require choosing rotating cashback categories
   /// every calendar month in Mexico (currently Plata Card). Users can opt-in on any other card.
@@ -651,15 +660,22 @@ class Account {
 
   /// Estimated interest-free financing days if you make a purchase today on this card.
   int financingDaysFrom(DateTime today) {
-    final cut = effectiveCutDay.clamp(1, 28);
-    var nextCut = DateTime(today.year, today.month, cut);
-    if (!nextCut.isAfter(DateTime(today.year, today.month, today.day))) {
-      nextCut = DateTime(today.year, today.month + 1, cut);
+    final base = DateTime(today.year, today.month, today.day);
+    final cutDay = effectiveCutDay.clamp(1, 31);
+    final maxDayThisMonth = DateTime(base.year, base.month + 1, 0).day;
+    var nextCut = DateTime(
+      base.year,
+      base.month,
+      cutDay.clamp(1, maxDayThisMonth),
+    );
+    if (!nextCut.isAfter(base)) {
+      final nextMax = DateTime(base.year, base.month + 2, 0).day;
+      nextCut = DateTime(base.year, base.month + 1, cutDay.clamp(1, nextMax));
     }
-    final daysToCut = nextCut
-        .difference(DateTime(today.year, today.month, today.day))
-        .inDays;
-    return daysToCut + 20;
+    final dueDate = nextPaymentDueDate(
+      DateTime(nextCut.year, nextCut.month, nextCut.day + 1),
+    );
+    return dueDate.difference(base).inDays;
   }
 
   double get estimatedAnnualYield =>
@@ -669,9 +685,9 @@ class Account {
 
   double get estimatedDailyYield => estimatedAnnualYield / 365.0;
 
-  double get estimatedGainSoFar => type.isInvestmentOrSavings
-      ? (balance - (principalInvested > 0 ? principalInvested : balance * 0.92))
-          .clamp(0.0, double.infinity)
+  double get estimatedGainSoFar =>
+      type.isInvestmentOrSavings && principalInvested > 0
+      ? (balance - principalInvested).clamp(0.0, double.infinity)
       : 0.0;
 
   /// Resolves the best applicable cashback/points rate for a transaction title & category.
@@ -739,16 +755,14 @@ class Account {
     double best = rewardTiers.isEmpty
         ? rewardRate
         : (hasAnyGeneralTier
-            ? 0.0
-            : (rewardRate > 0 && rewardRate <= 2.0 ? rewardRate : 0.0));
+              ? 0.0
+              : (rewardRate > 0 && rewardRate <= 2.0 ? rewardRate : 0.0));
     for (final tier in rewardTiers) {
       final normLabel = norm(tier.label);
-      final isGeneralTier = tier.keywords.any(
-        (k) {
-          final nk = norm(k);
-          return nk == 'general' || nk == 'todas' || nk == 'todas las compras';
-        },
-      );
+      final isGeneralTier = tier.keywords.any((k) {
+        final nk = norm(k);
+        return nk == 'general' || nk == 'todas' || nk == 'todas las compras';
+      });
 
       // 1. Exact category-to-category match (never runs merchant keywords like 'ado'
       //    against category names like 'Supermercados')
@@ -809,7 +823,7 @@ class Account {
           (annualInterestRate > 0 ? annualInterestRate : 60.0) / 100.0 / 12.0;
       final avoidedInterest =
           ((noInterestPayment - minimumPayment).clamp(0.0, balance)) *
-              monthlyRate;
+          monthlyRate;
       return 'Cubre el pago para no generar intereses (evitas aprox. \$${avoidedInterest.toStringAsFixed(0)} en intereses este mes).';
     }
     return 'Sugerido por encima del mínimo para reducir intereses y acortar el plazo.';
@@ -894,8 +908,9 @@ class Account {
       principalInvested: principalInvested ?? this.principalInvested,
       colorHex: colorHex ?? this.colorHex,
       createdAt: createdAt ?? this.createdAt,
-      parentAccountId:
-          clearParentAccount ? null : (parentAccountId ?? this.parentAccountId),
+      parentAccountId: clearParentAccount
+          ? null
+          : (parentAccountId ?? this.parentAccountId),
       cashbackCategoriesMonth:
           cashbackCategoriesMonth ?? this.cashbackCategoriesMonth,
     );
@@ -920,8 +935,9 @@ class Account {
       'reward_type': rewardType.name,
       'reward_rate': rewardRate,
       'accumulated_rewards': accumulatedRewards,
-      'reward_tiers_json':
-          jsonEncode(rewardTiers.map((t) => t.toMap()).toList()),
+      'reward_tiers_json': jsonEncode(
+        rewardTiers.map((t) => t.toMap()).toList(),
+      ),
       'principal_invested': principalInvested,
       'color_hex': colorHex,
       'created_at': createdAt.toIso8601String(),
@@ -937,7 +953,9 @@ class Account {
       try {
         final list = jsonDecode(rawTiers) as List<dynamic>;
         parsedTiers = list
-            .map((e) => CashbackTier.fromMap(Map<String, dynamic>.from(e as Map)))
+            .map(
+              (e) => CashbackTier.fromMap(Map<String, dynamic>.from(e as Map)),
+            )
             .toList();
       } catch (_) {}
     }
@@ -952,16 +970,20 @@ class Account {
       creditLimit: ((map['credit_limit'] as num?) ?? 0).toDouble(),
       noInterestPayment: ((map['no_interest_payment'] as num?) ?? 0).toDouble(),
       minimumPayment: ((map['minimum_payment'] as num?) ?? 0).toDouble(),
-      annualInterestRate: ((map['annual_interest_rate'] as num?) ?? 0).toDouble(),
+      annualInterestRate: ((map['annual_interest_rate'] as num?) ?? 0)
+          .toDouble(),
       paymentDueDay: (map['payment_due_day'] as int?) ?? 15,
       statementCutDay: (map['statement_cut_day'] as int?) ?? 0,
       paymentFrequency: LoanPaymentFrequencyX.fromString(
         (map['payment_frequency'] as String?) ?? 'monthly',
       ),
       secondPaymentDueDay: (map['second_payment_due_day'] as int?) ?? 0,
-      rewardType: RewardTypeX.fromString((map['reward_type'] as String?) ?? 'none'),
+      rewardType: RewardTypeX.fromString(
+        (map['reward_type'] as String?) ?? 'none',
+      ),
       rewardRate: ((map['reward_rate'] as num?) ?? 0).toDouble(),
-      accumulatedRewards: ((map['accumulated_rewards'] as num?) ?? 0).toDouble(),
+      accumulatedRewards: ((map['accumulated_rewards'] as num?) ?? 0)
+          .toDouble(),
       rewardTiers: parsedTiers,
       principalInvested: ((map['principal_invested'] as num?) ?? 0).toDouble(),
       colorHex: (map['color_hex'] as int?) ?? 0xFF7B9BFF,

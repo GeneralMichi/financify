@@ -23,18 +23,18 @@ class BankEmblem extends StatelessWidget {
     final query = institution.trim().isNotEmpty
         ? institution.trim()
         : (fallbackName ?? '').trim();
-    final bank = MexicanBankCatalog.findByName(query) ??
+    final bank =
+        MexicanBankCatalog.findByName(query) ??
         (fallbackName != null
             ? MexicanBankCatalog.findByName(fallbackName!)
             : null);
 
     final id = bank?.id ?? query.toLowerCase();
-    final brandColor =
-        bank != null ? Color(bank.brandColorHex) : const Color(0xFF4F6FEF);
+    final brandColor = bank != null
+        ? Color(bank.brandColorHex)
+        : const Color(0xFF4F6FEF);
 
-    final bgColor = onCard
-        ? Colors.white.withValues(alpha: 0.18)
-        : brandColor;
+    final bgColor = onCard ? Colors.white.withValues(alpha: 0.18) : brandColor;
     final fgColor = Colors.white;
     final borderColor = onCard
         ? Colors.white.withValues(alpha: 0.30)
@@ -125,7 +125,9 @@ class BankEmblem extends StatelessWidget {
         .toList();
     if (parts.isEmpty) return 'B';
     if (parts.length == 1) {
-      return parts.first.substring(0, parts.first.length.clamp(1, 2)).toUpperCase();
+      return parts.first
+          .substring(0, parts.first.length.clamp(1, 2))
+          .toUpperCase();
     }
     return '${parts[0][0]}${parts[1][0]}'.toUpperCase();
   }
@@ -198,7 +200,8 @@ class _SantanderFlamePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _SantanderFlamePainter old) => old.color != color;
+  bool shouldRepaint(covariant _SantanderFlamePainter old) =>
+      old.color != color;
 }
 
 class _DidiMarkPainter extends CustomPainter {

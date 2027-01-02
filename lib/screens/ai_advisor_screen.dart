@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 import '../state/finance_provider.dart';
 import '../theme/app_theme.dart';
 import '../widgets/formatters.dart';
+import '../widgets/text_controller_scope.dart';
 
 class AiAdvisorScreen extends StatefulWidget {
   const AiAdvisorScreen({super.key});
@@ -216,25 +217,31 @@ class _AiAdvisorScreenState extends State<AiAdvisorScreen> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Historial de chats con Cify',
-                            style: TextStyle(
-                              color: AppColors.textPrimary,
-                              fontSize: 17,
-                              fontWeight: FontWeight.w700,
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Historial de chats con Cify',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: AppColors.textPrimary,
+                                fontSize: 17,
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
-                          ),
-                          Text(
-                            '${sessions.length} chat(s) • Espacio usado: ${Formatters.formatBytes(provider.totalChatStorageBytes)}',
-                            style: TextStyle(
-                              color: AppColors.textMuted,
-                              fontSize: 11.5,
+                            Text(
+                              '${sessions.length} ${sessions.length == 1 ? 'chat' : 'chats'} • Espacio usado: ${Formatters.formatBytes(provider.totalChatStorageBytes)}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: AppColors.textMuted,
+                                fontSize: 11.5,
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                       TextButton.icon(
                         onPressed: () async {
@@ -270,17 +277,17 @@ class _AiAdvisorScreenState extends State<AiAdvisorScreen> {
                         separatorBuilder: (_, _) => const SizedBox(height: 8),
                         itemBuilder: (_, i) {
                           final s = sessions[i];
-                          final dateStr =
-                              '${s.updatedAt.day}/${s.updatedAt.month}/${s.updatedAt.year}';
+                          final dateStr = Formatters.shortDate(s.updatedAt);
                           final sizeStr = Formatters.formatBytes(
                             provider.estimateChatSessionBytes(s),
                           );
-                          return Container(
-                            decoration: BoxDecoration(
-                              color: AppColors.surfaceElevated,
+                          return Material(
+                            color: AppColors.surfaceElevated,
+                            shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(14),
-                              border: Border.all(color: AppColors.border),
+                              side: BorderSide(color: AppColors.border),
                             ),
+                            clipBehavior: Clip.antiAlias,
                             child: ListTile(
                               leading: CircleAvatar(
                                 backgroundColor: AppColors.surface,
@@ -316,38 +323,40 @@ class _AiAdvisorScreenState extends State<AiAdvisorScreen> {
                                 ),
                                 onSelected: (action) async {
                                   if (action == 'rename') {
-                                    final ctrl = TextEditingController(
-                                      text: s.title,
-                                    );
                                     final nextName = await showDialog<String>(
                                       context: ctx,
-                                      builder: (dCtx) => AlertDialog(
-                                        backgroundColor: AppColors.surface,
-                                        title: const Text('Renombrar chat'),
-                                        content: TextField(
-                                          controller: ctrl,
-                                          decoration: const InputDecoration(
-                                            labelText:
-                                                'Nombre de la conversación',
-                                          ),
-                                        ),
-                                        actions: [
-                                          TextButton(
-                                            onPressed: () =>
-                                                Navigator.pop(dCtx),
-                                            child: const Text('Cancelar'),
-                                          ),
-                                          ElevatedButton(
-                                            onPressed: () => Navigator.pop(
-                                              dCtx,
-                                              ctrl.text.trim(),
+                                      builder: (_) => TextControllerScope(
+                                        initialTexts: [s.title],
+                                        builder: (dCtx, controllers) {
+                                          final ctrl = controllers[0];
+                                          return AlertDialog(
+                                            backgroundColor: AppColors.surface,
+                                            title: const Text('Renombrar chat'),
+                                            content: TextField(
+                                              controller: ctrl,
+                                              decoration: const InputDecoration(
+                                                labelText:
+                                                    'Nombre de la conversación',
+                                              ),
                                             ),
-                                            child: const Text('Guardar'),
-                                          ),
-                                        ],
+                                            actions: [
+                                              TextButton(
+                                                onPressed: () =>
+                                                    Navigator.pop(dCtx),
+                                                child: const Text('Cancelar'),
+                                              ),
+                                              ElevatedButton(
+                                                onPressed: () => Navigator.pop(
+                                                  dCtx,
+                                                  ctrl.text.trim(),
+                                                ),
+                                                child: const Text('Guardar'),
+                                              ),
+                                            ],
+                                          );
+                                        },
                                       ),
                                     );
-                                    ctrl.dispose();
                                     if (nextName != null &&
                                         nextName.isNotEmpty) {
                                       await provider.renameChatSession(
@@ -431,35 +440,65 @@ class _AiAdvisorScreenState extends State<AiAdvisorScreen> {
           IconButton(
             icon: const Icon(Icons.delete_sweep_outlined),
             tooltip: 'Limpiar conversación actual',
-            onPressed: () => provider.clearChat(),
+            onPressed: () async {
+              final ok = await showDialog<bool>(
+                context: context,
+                builder: (ctx) => AlertDialog(
+                  backgroundColor: AppColors.surface,
+                  title: const Text('Limpiar conversación'),
+                  content: const Text(
+                    '¿Deseas borrar los mensajes de la conversación actual con Cify?',
+                  ),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(ctx, false),
+                      child: const Text('Cancelar'),
+                    ),
+                    ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.red,
+                        foregroundColor: Colors.white,
+                      ),
+                      onPressed: () => Navigator.pop(ctx, true),
+                      child: const Text('Limpiar'),
+                    ),
+                  ],
+                ),
+              );
+              if (ok == true) {
+                provider.clearChat();
+              }
+            },
           ),
         ],
       ),
       body: Column(
         children: [
           // Quick suggestion chips
-          SizedBox(
-            height: 40,
-            child: ListView.separated(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              scrollDirection: Axis.horizontal,
-              itemCount: _quickPrompts.length,
-              separatorBuilder: (_, _) => const SizedBox(width: 8),
-              itemBuilder: (context, index) {
+          SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: List.generate(_quickPrompts.length, (index) {
                 final prompt = _quickPrompts[index];
-                return ActionChip(
-                  backgroundColor: AppColors.surfaceElevated,
-                  side: BorderSide(color: AppColors.border),
-                  label: Text(
-                    prompt,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: AppColors.textPrimary,
-                    ),
+                return Padding(
+                  padding: EdgeInsets.only(
+                    right: index < _quickPrompts.length - 1 ? 8 : 0,
                   ),
-                  onPressed: () => _send(prompt),
+                  child: ActionChip(
+                    backgroundColor: AppColors.surfaceElevated,
+                    side: BorderSide(color: AppColors.border),
+                    label: Text(
+                      prompt,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                    onPressed: () => _send(prompt),
+                  ),
                 );
-              },
+              }),
             ),
           ),
 
@@ -647,12 +686,33 @@ class _AiAdvisorScreenState extends State<AiAdvisorScreen> {
                             children: [
                               ClipRRect(
                                 borderRadius: BorderRadius.circular(10),
-                                child: Image.file(
-                                  File(imgPath),
-                                  width: 54,
-                                  height: 54,
-                                  fit: BoxFit.cover,
-                                ),
+                                child: File(imgPath).existsSync()
+                                    ? Image.file(
+                                        File(imgPath),
+                                        width: 54,
+                                        height: 54,
+                                        fit: BoxFit.cover,
+                                        errorBuilder: (_, _, _) => Container(
+                                          width: 54,
+                                          height: 54,
+                                          color: AppColors.surfaceElevated,
+                                          child: Icon(
+                                            Icons.broken_image_outlined,
+                                            size: 20,
+                                            color: AppColors.textMuted,
+                                          ),
+                                        ),
+                                      )
+                                    : Container(
+                                        width: 54,
+                                        height: 54,
+                                        color: AppColors.surfaceElevated,
+                                        child: Icon(
+                                          Icons.broken_image_outlined,
+                                          size: 20,
+                                          color: AppColors.textMuted,
+                                        ),
+                                      ),
                               ),
                               Positioned(
                                 top: -4,
@@ -1024,7 +1084,22 @@ class _UserBubbleContent extends StatelessWidget {
               return ClipRRect(
                 borderRadius: BorderRadius.circular(10),
                 child: f.existsSync()
-                    ? Image.file(f, width: 58, height: 58, fit: BoxFit.cover)
+                    ? Image.file(
+                        f,
+                        width: 58,
+                        height: 58,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, _, _) => Container(
+                          width: 58,
+                          height: 58,
+                          color: AppColors.onPrimary.withValues(alpha: 0.2),
+                          child: Icon(
+                            Icons.image_outlined,
+                            size: 22,
+                            color: AppColors.onPrimary,
+                          ),
+                        ),
+                      )
                     : Container(
                         width: 58,
                         height: 58,

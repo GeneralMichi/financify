@@ -30,21 +30,30 @@ class _MainShellState extends State<MainShell> {
       body: Stack(
         children: List.generate(_screens.length, (index) {
           final isActive = index == _currentIndex;
-          return IgnorePointer(
-            ignoring: !isActive,
-            child: AnimatedOpacity(
-              duration: const Duration(milliseconds: 220),
-              curve: Curves.easeOutCubic,
-              opacity: isActive ? 1.0 : 0.0,
-              child: AnimatedSlide(
-                duration: const Duration(milliseconds: 240),
-                curve: Curves.easeOutCubic,
-                offset: isActive ? Offset.zero : const Offset(0, 0.025),
-                child: AnimatedScale(
-                  duration: const Duration(milliseconds: 240),
+          return ExcludeSemantics(
+            excluding: !isActive,
+            child: ExcludeFocus(
+              excluding: !isActive,
+              child: IgnorePointer(
+                ignoring: !isActive,
+                child: AnimatedOpacity(
+                  duration: const Duration(milliseconds: 220),
                   curve: Curves.easeOutCubic,
-                  scale: isActive ? 1.0 : 0.98,
-                  child: TickerMode(enabled: isActive, child: _screens[index]),
+                  opacity: isActive ? 1.0 : 0.0,
+                  child: AnimatedSlide(
+                    duration: const Duration(milliseconds: 240),
+                    curve: Curves.easeOutCubic,
+                    offset: isActive ? Offset.zero : const Offset(0, 0.025),
+                    child: AnimatedScale(
+                      duration: const Duration(milliseconds: 240),
+                      curve: Curves.easeOutCubic,
+                      scale: isActive ? 1.0 : 0.98,
+                      child: TickerMode(
+                        enabled: isActive,
+                        child: _screens[index],
+                      ),
+                    ),
+                  ),
                 ),
               ),
             ),

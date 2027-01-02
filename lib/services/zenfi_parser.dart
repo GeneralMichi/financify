@@ -17,18 +17,31 @@ class ZenfiScanResult {
 /// 100% local OCR parser for Zenfi & Buró de Crédito screenshots / reports.
 class ZenfiParser {
   static const Map<String, int> _months = {
-    'ene': 1, 'enero': 1,
-    'feb': 2, 'febrero': 2,
-    'mar': 3, 'marzo': 3,
-    'abr': 4, 'abril': 4,
-    'may': 5, 'mayo': 5,
-    'jun': 6, 'junio': 6,
-    'jul': 7, 'julio': 7,
-    'ago': 8, 'agosto': 8,
-    'sep': 9, 'sept': 9, 'septiembre': 9,
-    'oct': 10, 'octubre': 10,
-    'nov': 11, 'noviembre': 11,
-    'dic': 12, 'diciembre': 12,
+    'ene': 1,
+    'enero': 1,
+    'feb': 2,
+    'febrero': 2,
+    'mar': 3,
+    'marzo': 3,
+    'abr': 4,
+    'abril': 4,
+    'may': 5,
+    'mayo': 5,
+    'jun': 6,
+    'junio': 6,
+    'jul': 7,
+    'julio': 7,
+    'ago': 8,
+    'agosto': 8,
+    'sep': 9,
+    'sept': 9,
+    'septiembre': 9,
+    'oct': 10,
+    'octubre': 10,
+    'nov': 11,
+    'noviembre': 11,
+    'dic': 12,
+    'diciembre': 12,
   };
 
   static ZenfiScanResult parseOcrText(String rawText, {DateTime? now}) {
@@ -71,21 +84,29 @@ class ZenfiParser {
     // 2. Utilization %
     double? utilizationPct;
     final utilMatch = RegExp(
-      r'(?:uso\s+de\s+cr[eé]dito|utilizaci[oó]n|uso\s+de\s+tus\s+cr[eé]ditos)[\s\S]{0,35}?(\d{1,3}(?:\.\d{1,2})?)\s*%',
+      r'(?:uso\s+de\s+cr[eé]dito|utilizaci[oó]n|uso\s+de\s+tus\s+cr[eé]ditos)[\s\S]{0,35}?(\d{1,3}(?:[.,]\d{1,2})?)\s*%',
       caseSensitive: false,
     ).firstMatch(text);
     if (utilMatch != null) {
-      utilizationPct = double.tryParse(utilMatch.group(1)!);
+      final parsed = double.tryParse(utilMatch.group(1)!.replaceAll(',', '.'));
+      if (parsed != null) {
+        utilizationPct = parsed.clamp(0.0, 100.0).toDouble();
+      }
     }
 
     // 3. On-time payments %
     double? onTimePct;
     final onTimeMatch = RegExp(
-      r'(?:puntualidad|pagos\s+a\s+tiempo)[\s\S]{0,35}?(\d{1,3}(?:\.\d{1,2})?)\s*%',
+      r'(?:puntualidad|pagos\s+a\s+tiempo)[\s\S]{0,35}?(\d{1,3}(?:[.,]\d{1,2})?)\s*%',
       caseSensitive: false,
     ).firstMatch(text);
     if (onTimeMatch != null) {
-      onTimePct = double.tryParse(onTimeMatch.group(1)!);
+      final parsed = double.tryParse(
+        onTimeMatch.group(1)!.replaceAll(',', '.'),
+      );
+      if (parsed != null) {
+        onTimePct = parsed.clamp(0.0, 100.0).toDouble();
+      }
     }
 
     // 4. Inquiries (consultas)
@@ -122,15 +143,27 @@ class ZenfiParser {
         final day = int.tryParse(dateMatch.group(1)!);
         final rawM = dateMatch.group(2)!.toLowerCase();
         final month = _months[rawM] ?? int.tryParse(rawM);
-        final year = dateMatch.group(3) != null
+        final hasExplicitYear = dateMatch.group(3) != null;
+        final year = hasExplicitYear
             ? int.tryParse(dateMatch.group(3)!)
             : ref.year;
-        if (day != null && month != null && year != null && day >= 1 && day <= 31) {
-          var cand = DateTime(year, month, day);
-          if (cand.isBefore(DateTime(ref.year, ref.month, ref.day))) {
-            cand = DateTime(year + 1, month, day);
+        if (day != null &&
+            month != null &&
+            year != null &&
+            month >= 1 &&
+            month <= 12 &&
+            day >= 1 &&
+            day <= 31) {
+          final maxDay = DateTime(year, month + 1, 0).day;
+          if (day <= maxDay) {
+            var cand = DateTime(year, month, day);
+            if (!hasExplicitYear &&
+                cand.isBefore(DateTime(ref.year, ref.month, ref.day))) {
+              final nextYearMax = DateTime(year + 1, month + 1, 0).day;
+              cand = DateTime(year + 1, month, day.clamp(1, nextYearMax));
+            }
+            nextUpdateDate = cand;
           }
-          nextUpdateDate = cand;
         }
       }
     }

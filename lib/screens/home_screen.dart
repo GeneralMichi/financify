@@ -133,7 +133,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          '${items.length} movimientos • Total: ${Formatters.mxnMaybeHidden(total, hidden)}',
+                          '${items.length} ${items.length == 1 ? 'movimiento' : 'movimientos'} • Total: ${Formatters.mxnMaybeHidden(total, hidden)}',
                           style: TextStyle(
                             color: accentColor,
                             fontSize: 13,
@@ -272,7 +272,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           ),
                         ),
                         Text(
-                          '${accounts.length} cuentas • Total: ${Formatters.mxnMaybeHidden(total, hidden)}',
+                          '${accounts.length} ${accounts.length == 1 ? 'cuenta' : 'cuentas'} • Total: ${Formatters.mxnMaybeHidden(total, hidden)}',
                           style: TextStyle(
                             color: accentColor,
                             fontSize: 13,
@@ -385,6 +385,57 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ),
       ),
+    );
+  }
+
+  List<FlSpot> _trendSpotsForGroup(
+    BankEcosystemGroup group,
+    FinanceProvider provider,
+    List<FinanceTransaction> txs,
+  ) {
+    final ecoIds = <String>{};
+    for (final acc in group.accounts) {
+      ecoIds.add(acc.id);
+      for (final sub in provider.subAccountsFor(acc.id)) {
+        ecoIds.add(sub.id);
+      }
+    }
+    final ecoTxs = txs.where((t) => ecoIds.contains(t.accountId)).toList()
+      ..sort((a, b) => a.date.compareTo(b.date));
+
+    final currentVal = group.totalAssets > 0 && group.totalDebt > 0
+        ? (group.totalAssets - group.totalDebt).abs()
+        : (group.totalDebt > 0 ? group.totalDebt : group.totalAssets);
+
+    if (ecoTxs.isEmpty) {
+      return [
+        FlSpot(0, currentVal * 0.92),
+        FlSpot(1, currentVal * 0.95),
+        FlSpot(2, currentVal * 0.94),
+        FlSpot(3, currentVal * 0.98),
+        FlSpot(4, currentVal * 0.97),
+        FlSpot(5, currentVal),
+      ];
+    }
+
+    var running = currentVal;
+    final reversedPoints = <double>[running];
+    for (final tx in ecoTxs.reversed.take(5)) {
+      final isPositive =
+          tx.type == TransactionType.income ||
+          tx.type == TransactionType.interestYield ||
+          tx.type == TransactionType.creditPayment;
+      if (isPositive) {
+        running = (running - tx.amount).clamp(0.0, double.infinity);
+      } else {
+        running += tx.amount;
+      }
+      reversedPoints.add(running);
+    }
+    final chronological = reversedPoints.reversed.toList();
+    return List.generate(
+      chronological.length,
+      (i) => FlSpot(i.toDouble(), chronological[i]),
     );
   }
 
@@ -504,38 +555,41 @@ class _HomeScreenState extends State<HomeScreen> {
                         final subSuffix = subs.isNotEmpty
                             ? ' (${subs.length} ${subs.length == 1 ? 'apartado' : 'apartados'})'
                             : '';
-                        return Container(
+                        return Padding(
                           key: ValueKey(acc.id),
-                          margin: const EdgeInsets.only(bottom: 8),
-                          decoration: BoxDecoration(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: Material(
                             color: AppColors.surfaceElevated,
-                            borderRadius: BorderRadius.circular(14),
-                            border: Border.all(color: AppColors.border),
-                          ),
-                          child: ListTile(
-                            leading: BankEmblem(
-                              institution: acc.institution,
-                              fallbackName: acc.name,
-                              size: 38,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                              side: BorderSide(color: AppColors.border),
                             ),
-                            title: Text(
-                              acc.name,
-                              style: TextStyle(
-                                color: AppColors.textPrimary,
-                                fontWeight: FontWeight.w600,
-                                fontSize: 14,
+                            clipBehavior: Clip.antiAlias,
+                            child: ListTile(
+                              leading: BankEmblem(
+                                institution: acc.institution,
+                                fallbackName: acc.name,
+                                size: 38,
                               ),
-                            ),
-                            subtitle: Text(
-                              '${acc.type.label} • ${Formatters.mxnMaybeHidden(displayBal, provider.hideBalances)}$subSuffix',
-                              style: TextStyle(
-                                color: AppColors.textSecondary,
-                                fontSize: 12,
+                              title: Text(
+                                acc.name,
+                                style: TextStyle(
+                                  color: AppColors.textPrimary,
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 14,
+                                ),
                               ),
-                            ),
-                            trailing: Icon(
-                              Icons.drag_handle_rounded,
-                              color: AppColors.textMuted,
+                              subtitle: Text(
+                                '${acc.type.label} • ${Formatters.mxnMaybeHidden(displayBal, provider.hideBalances)}$subSuffix',
+                                style: TextStyle(
+                                  color: AppColors.textSecondary,
+                                  fontSize: 12,
+                                ),
+                              ),
+                              trailing: Icon(
+                                Icons.drag_handle_rounded,
+                                color: AppColors.textMuted,
+                              ),
                             ),
                           ),
                         );
@@ -560,22 +614,31 @@ class _HomeScreenState extends State<HomeScreen> {
     final hidden = provider.hideBalances;
 
     final groups = provider.bankEcosystemGroups;
-    final safeIndex =
-        groups.isEmpty ? 0 : _selectedCardIndex.clamp(0, groups.length - 1);
+    final safeIndex = groups.isEmpty
+        ? 0
+        : _selectedCardIndex.clamp(0, groups.length - 1);
     final selectedGroup = groups.isNotEmpty ? groups[safeIndex] : null;
     final selectedAccount = selectedGroup?.accounts.first;
 
     return Scaffold(
       appBar: AppBar(
+        titleSpacing: 12,
         title: Row(
           children: [
-            Icon(Icons.trending_up_rounded, color: AppColors.primary, size: 24),
-            SizedBox(width: 8),
-            Text('Financify'),
+            Icon(Icons.trending_up_rounded, color: AppColors.primary, size: 22),
+            const SizedBox(width: 6),
+            const Expanded(
+              child: Text(
+                'Financify',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
           ],
         ),
         actions: [
           IconButton(
+            visualDensity: VisualDensity.compact,
             icon: Icon(
               hidden
                   ? Icons.visibility_off_outlined
@@ -586,29 +649,40 @@ class _HomeScreenState extends State<HomeScreen> {
             onPressed: () => provider.toggleHideBalances(),
           ),
           IconButton(
+            visualDensity: VisualDensity.compact,
             icon: const Icon(Icons.upload_file_rounded),
             tooltip: 'Subir estado de cuenta (PDF/CSV)',
             onPressed: () => StatementImportSheet.show(context),
           ),
           IconButton(
+            visualDensity: VisualDensity.compact,
             icon: const Icon(Icons.add_circle_outline_rounded),
             tooltip: 'Registrar movimiento manual',
             onPressed: () => TransactionFormSheet.show(context),
           ),
           IconButton(
-            icon: CircleAvatar(
-              radius: 16,
-              backgroundColor: AppColors.surfaceElevated,
-              backgroundImage: provider.userAvatarPath != null
-                  ? FileImage(File(provider.userAvatarPath!))
-                  : null,
-              child: provider.userAvatarPath == null
-                  ? Icon(
-                      Icons.person_outline_rounded,
-                      color: AppColors.primary,
-                      size: 19,
-                    )
-                  : null,
+            visualDensity: VisualDensity.compact,
+            icon: Builder(
+              builder: (_) {
+                final avatarPath = provider.userAvatarPath;
+                final hasValidAvatar =
+                    avatarPath != null && File(avatarPath).existsSync();
+                return CircleAvatar(
+                  radius: 15,
+                  backgroundColor: AppColors.surfaceElevated,
+                  backgroundImage: hasValidAvatar
+                      ? FileImage(File(avatarPath))
+                      : null,
+                  onBackgroundImageError: hasValidAvatar ? (_, _) {} : null,
+                  child: !hasValidAvatar
+                      ? Icon(
+                          Icons.person_outline_rounded,
+                          color: AppColors.primary,
+                          size: 18,
+                        )
+                      : null,
+                );
+              },
             ),
             tooltip: 'Perfil y Ajustes',
             onPressed: () {
@@ -620,7 +694,7 @@ class _HomeScreenState extends State<HomeScreen> {
               );
             },
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: 4),
         ],
       ),
       body: RefreshIndicator(
@@ -731,7 +805,13 @@ class _HomeScreenState extends State<HomeScreen> {
             // 1. Swipeable account carousel (top-level accounts; sub-accounts appear inside parent)
             if (groups.isNotEmpty) ...[
               SizedBox(
-                height: 196,
+                height:
+                    208.0 +
+                    (MediaQuery.textScalerOf(context)
+                                .scale(1.0)
+                                .clamp(1.0, 1.6) -
+                            1.0) *
+                        84.0,
                 child: PageView.builder(
                   controller: _pageController,
                   itemCount: groups.length,
@@ -853,53 +933,88 @@ class _HomeScreenState extends State<HomeScreen> {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Flujo Mensual',
-                                style: TextStyle(
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w700,
-                                  color: AppColors.textPrimary,
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Flujo Mensual',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.textPrimary,
+                                  ),
                                 ),
-                              ),
-                              Text(
-                                selectedGroup != null &&
-                                        selectedGroup.isMultiProduct
-                                    ? 'Tendencia de ${cleanEcosystemBankName(selectedGroup.bankName)}'
-                                    : 'Tendencia de ${selectedAccount.name}',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: AppColors.textSecondary,
+                                Text(
+                                  selectedGroup != null &&
+                                          selectedGroup.isMultiProduct
+                                      ? 'Tendencia de ${cleanEcosystemBankName(selectedGroup.bankName)}'
+                                      : 'Tendencia de ${selectedAccount.name}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: AppColors.textSecondary,
+                                  ),
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
-                          Text(
-                            Formatters.mxnMaybeHidden(
-                              selectedGroup != null &&
-                                      selectedGroup.isMultiProduct
+                          const SizedBox(width: 8),
+                          Builder(
+                            builder: (_) {
+                              final isMulti =
+                                  selectedGroup != null &&
+                                  selectedGroup.isMultiProduct;
+                              final isTrendDebt = isMulti
+                                  ? (selectedGroup.totalAssets -
+                                            selectedGroup.totalDebt) <
+                                        0
+                                  : (selectedAccount.type.isDebt &&
+                                        !selectedAccount.hasCreditFavorBalance);
+                              final trendAmount = isMulti
                                   ? (selectedGroup.totalAssets > 0 &&
-                                          selectedGroup.totalDebt > 0
-                                      ? (selectedGroup.totalAssets -
-                                              selectedGroup.totalDebt)
-                                          .abs()
-                                      : (selectedGroup.totalDebt > 0
-                                          ? selectedGroup.totalDebt
-                                          : selectedGroup.totalAssets))
+                                            selectedGroup.totalDebt > 0
+                                        ? (selectedGroup.totalAssets -
+                                                  selectedGroup.totalDebt)
+                                              .abs()
+                                        : (selectedGroup.totalDebt > 0
+                                              ? selectedGroup.totalDebt
+                                              : selectedGroup.totalAssets))
                                   : (selectedAccount.hasCreditFavorBalance
-                                      ? selectedAccount.creditFavorAmount
-                                      : provider.consolidatedBalanceFor(
-                                          selectedAccount,
-                                        )),
-                              hidden,
-                            ),
-                            style: TextStyle(
-                              color: AppColors.green,
-                              fontWeight: FontWeight.w700,
-                              fontSize: 14,
-                            ),
+                                        ? selectedAccount.creditFavorAmount
+                                        : provider.consolidatedBalanceFor(
+                                            selectedAccount,
+                                          ));
+                              return Column(
+                                crossAxisAlignment: CrossAxisAlignment.end,
+                                children: [
+                                  Text(
+                                    Formatters.mxnMaybeHidden(
+                                      trendAmount,
+                                      hidden,
+                                    ),
+                                    style: TextStyle(
+                                      color: isTrendDebt
+                                          ? AppColors.textPrimary
+                                          : AppColors.green,
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 14,
+                                    ),
+                                  ),
+                                  if (isTrendDebt)
+                                    Text(
+                                      isMulti ? 'Deuda neta' : 'Deuda',
+                                      style: TextStyle(
+                                        color: AppColors.textMuted,
+                                        fontSize: 10,
+                                      ),
+                                    ),
+                                ],
+                              );
+                            },
                           ),
                         ],
                       ),
@@ -913,10 +1028,18 @@ class _HomeScreenState extends State<HomeScreen> {
                             borderData: FlBorderData(show: false),
                             lineBarsData: [
                               LineChartBarData(
-                                spots: _trendSpotsForAccount(
-                                  selectedAccount,
-                                  transactions,
-                                ),
+                                spots:
+                                    selectedGroup != null &&
+                                        selectedGroup.isMultiProduct
+                                    ? _trendSpotsForGroup(
+                                        selectedGroup,
+                                        provider,
+                                        transactions,
+                                      )
+                                    : _trendSpotsForAccount(
+                                        selectedAccount,
+                                        transactions,
+                                      ),
                                 isCurved: true,
                                 curveSmoothness: 0.35,
                                 color: AppColors.green,
@@ -967,81 +1090,104 @@ class _HomeScreenState extends State<HomeScreen> {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text(
-                            'Resumen rápido',
-                            style: TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.textPrimary,
+                          Expanded(
+                            child: Text(
+                              'Resumen rápido',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.textPrimary,
+                              ),
                             ),
                           ),
-                          Row(
-                            children: [
-                              ChoiceChip(
-                                label: Text(
-                                  'Este mes',
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: !_showPreviousMonth
-                                        ? FontWeight.w700
-                                        : FontWeight.w500,
-                                    color: !_showPreviousMonth
-                                        ? AppColors.onPrimary
-                                        : AppColors.textSecondary,
+                          const SizedBox(width: 6),
+                          Flexible(
+                            flex: 2,
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerRight,
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  ChoiceChip(
+                                    label: Text(
+                                      'Este mes',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: !_showPreviousMonth
+                                            ? FontWeight.w700
+                                            : FontWeight.w500,
+                                        color: !_showPreviousMonth
+                                            ? AppColors.onPrimary
+                                            : AppColors.textSecondary,
+                                      ),
+                                    ),
+                                    selected: !_showPreviousMonth,
+                                    showCheckmark: false,
+                                    visualDensity: VisualDensity.compact,
+                                    selectedColor: AppColors.primary,
+                                    backgroundColor: AppColors.surface,
+                                    side: BorderSide(
+                                      color: !_showPreviousMonth
+                                          ? AppColors.primary
+                                          : AppColors.border,
+                                    ),
+                                    onSelected: (_) => setState(
+                                      () => _showPreviousMonth = false,
+                                    ),
                                   ),
-                                ),
-                                selected: !_showPreviousMonth,
-                                showCheckmark: false,
-                                visualDensity: VisualDensity.compact,
-                                selectedColor: AppColors.primary,
-                                backgroundColor: AppColors.surface,
-                                side: BorderSide(
-                                  color: !_showPreviousMonth
-                                      ? AppColors.primary
-                                      : AppColors.border,
-                                ),
-                                onSelected: (_) =>
-                                    setState(() => _showPreviousMonth = false),
-                              ),
-                              const SizedBox(width: 6),
-                              ChoiceChip(
-                                label: Text(
-                                  'Mes pasado',
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: _showPreviousMonth
-                                        ? FontWeight.w700
-                                        : FontWeight.w500,
-                                    color: _showPreviousMonth
-                                        ? AppColors.onPrimary
-                                        : AppColors.textSecondary,
+                                  const SizedBox(width: 6),
+                                  ChoiceChip(
+                                    label: Text(
+                                      'Mes pasado',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: _showPreviousMonth
+                                            ? FontWeight.w700
+                                            : FontWeight.w500,
+                                        color: _showPreviousMonth
+                                            ? AppColors.onPrimary
+                                            : AppColors.textSecondary,
+                                      ),
+                                    ),
+                                    selected: _showPreviousMonth,
+                                    showCheckmark: false,
+                                    visualDensity: VisualDensity.compact,
+                                    selectedColor: AppColors.primary,
+                                    backgroundColor: AppColors.surface,
+                                    side: BorderSide(
+                                      color: _showPreviousMonth
+                                          ? AppColors.primary
+                                          : AppColors.border,
+                                    ),
+                                    onSelected: (_) => setState(
+                                      () => _showPreviousMonth = true,
+                                    ),
                                   ),
-                                ),
-                                selected: _showPreviousMonth,
-                                showCheckmark: false,
-                                visualDensity: VisualDensity.compact,
-                                selectedColor: AppColors.primary,
-                                backgroundColor: AppColors.surface,
-                                side: BorderSide(
-                                  color: _showPreviousMonth
-                                      ? AppColors.primary
-                                      : AppColors.border,
-                                ),
-                                onSelected: (_) =>
-                                    setState(() => _showPreviousMonth = true),
+                                ],
                               ),
-                            ],
+                            ),
                           ),
                         ],
                       ),
                       const SizedBox(height: 10),
-                      GridView.count(
-                        crossAxisCount: 2,
+                      GridView(
                         shrinkWrap: true,
                         physics: const NeverScrollableScrollPhysics(),
-                        crossAxisSpacing: 12,
-                        mainAxisSpacing: 12,
-                        childAspectRatio: 1.75,
+                        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: 2,
+                          crossAxisSpacing: 12,
+                          mainAxisSpacing: 12,
+                          mainAxisExtent:
+                              92.0 +
+                              (MediaQuery.textScalerOf(context)
+                                          .scale(1.0)
+                                          .clamp(1.0, 1.6) -
+                                      1.0) *
+                                  36.0,
+                        ),
                         children: [
                           _SummaryBlock(
                             label: 'Ingresos ($monthLabel)',
@@ -1151,19 +1297,29 @@ class _HomeScreenState extends State<HomeScreen> {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
-                    'Historial Reciente',
-                    style: TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.textPrimary,
+                  Expanded(
+                    child: Text(
+                      'Historial Reciente',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textPrimary,
+                      ),
                     ),
                   ),
-                  Text(
-                    'Toca para editar',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: AppColors.textSecondary.withValues(alpha: 0.8),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                      'Toca para editar',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.end,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: AppColors.textSecondary.withValues(alpha: 0.8),
+                      ),
                     ),
                   ),
                 ],
@@ -1213,39 +1369,43 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
               ),
-              SizedBox(
-                height: 36,
-                child: ListView.separated(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  scrollDirection: Axis.horizontal,
-                  itemCount: _filterOptions.length,
-                  separatorBuilder: (_, _) => const SizedBox(width: 8),
-                  itemBuilder: (context, idx) {
+              SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: List.generate(_filterOptions.length, (idx) {
                     final opt = _filterOptions[idx];
                     final selected = _txFilter == opt;
-                    return ChoiceChip(
-                      label: Text(
-                        opt,
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: selected
-                              ? FontWeight.w700
-                              : FontWeight.w500,
-                          color: selected
-                              ? AppColors.onPrimary
-                              : AppColors.textSecondary,
+                    return Padding(
+                      padding: EdgeInsets.only(
+                        right: idx < _filterOptions.length - 1 ? 8 : 0,
+                      ),
+                      child: ChoiceChip(
+                        label: Text(
+                          opt,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: selected
+                                ? FontWeight.w700
+                                : FontWeight.w500,
+                            color: selected
+                                ? AppColors.onPrimary
+                                : AppColors.textSecondary,
+                          ),
                         ),
+                        selected: selected,
+                        showCheckmark: false,
+                        selectedColor: AppColors.primary,
+                        backgroundColor: AppColors.surface,
+                        side: BorderSide(
+                          color: selected
+                              ? AppColors.primary
+                              : AppColors.border,
+                        ),
+                        onSelected: (_) => setState(() => _txFilter = opt),
                       ),
-                      selected: selected,
-                      showCheckmark: false,
-                      selectedColor: AppColors.primary,
-                      backgroundColor: AppColors.surface,
-                      side: BorderSide(
-                        color: selected ? AppColors.primary : AppColors.border,
-                      ),
-                      onSelected: (_) => setState(() => _txFilter = opt),
                     );
-                  },
+                  }),
                 ),
               ),
               const SizedBox(height: 8),

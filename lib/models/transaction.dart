@@ -1,10 +1,4 @@
-enum TransactionType {
-  income,
-  expense,
-  creditPayment,
-  interestYield,
-  transfer,
-}
+enum TransactionType { income, expense, creditPayment, interestYield, transfer }
 
 extension TransactionTypeX on TransactionType {
   String get label {
@@ -30,10 +24,7 @@ extension TransactionTypeX on TransactionType {
   }
 }
 
-enum TransactionSource {
-  manual,
-  notification,
-}
+enum TransactionSource { manual, notification }
 
 extension TransactionSourceX on TransactionSource {
   String get label {
@@ -128,7 +119,9 @@ class FinanceTransaction {
       type: TransactionTypeX.fromString(map['type'] as String),
       category: (map['category'] as String?) ?? 'Otros',
       date: DateTime.parse(map['date'] as String),
-      source: TransactionSourceX.fromString((map['source'] as String?) ?? 'manual'),
+      source: TransactionSourceX.fromString(
+        (map['source'] as String?) ?? 'manual',
+      ),
       notes: (map['notes'] as String?) ?? '',
       rawNotification: map['raw_notification'] as String?,
     );

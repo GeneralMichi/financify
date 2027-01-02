@@ -4,7 +4,7 @@ import 'package:provider/provider.dart';
 import '../state/finance_provider.dart';
 import '../theme/app_theme.dart';
 import '../widgets/formatters.dart';
-import 'credit_card_detail_screen.dart';
+import 'account_detail_pager_screen.dart';
 
 class NotificationCenterScreen extends StatelessWidget {
   const NotificationCenterScreen({super.key});
@@ -17,43 +17,16 @@ class NotificationCenterScreen extends StatelessWidget {
     required int maxDay,
     required Future<void> Function(int newDay) onSave,
   }) async {
-    final ctrl = TextEditingController(text: initialDay.toString());
     await showDialog<void>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.surface,
-        title: Text(title),
-        content: TextField(
-          controller: ctrl,
-          keyboardType: TextInputType.number,
-          autofocus: true,
-          decoration: InputDecoration(labelText: '$label (1 - $maxDay)'),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancelar'),
-          ),
-          ElevatedButton(
-            onPressed: () async {
-              final parsed = int.tryParse(ctrl.text.trim());
-              if (parsed == null || parsed < 1 || parsed > maxDay) {
-                ScaffoldMessenger.of(ctx).showSnackBar(
-                  SnackBar(
-                    content: Text('Ingresa un día válido entre 1 y $maxDay.'),
-                  ),
-                );
-                return;
-              }
-              await onSave(parsed);
-              if (ctx.mounted) Navigator.pop(ctx);
-            },
-            child: const Text('Guardar'),
-          ),
-        ],
+      builder: (_) => _QuickDayEditorDialog(
+        title: title,
+        label: label,
+        initialDay: initialDay,
+        maxDay: maxDay,
+        onSave: onSave,
       ),
     );
-    ctrl.dispose();
   }
 
   Future<void> _handleAlertTap(
@@ -115,7 +88,8 @@ class NotificationCenterScreen extends StatelessWidget {
       Navigator.push(
         context,
         MaterialPageRoute(
-          builder: (_) => CreditCardDetailScreen(accountId: alert.accountId!),
+          builder: (_) =>
+              AccountDetailPagerScreen(initialAccountId: alert.accountId!),
         ),
       );
       return;
@@ -238,20 +212,22 @@ class NotificationCenterScreen extends StatelessWidget {
                 if (prefs.cutDayEnabled)
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                    child: Row(
-                      children: [
-                        Text(
-                          'Anticipación:',
-                          style: TextStyle(
-                            color: AppColors.textSecondary,
-                            fontSize: 12,
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Text(
+                            'Anticipación:',
+                            style: TextStyle(
+                              color: AppColors.textSecondary,
+                              fontSize: 12,
+                            ),
                           ),
-                        ),
-                        const SizedBox(width: 10),
-                        ...[1, 2, 3].map(
-                          (d) => Padding(
-                            padding: const EdgeInsets.only(right: 6),
-                            child: ChoiceChip(
+                          ...[1, 2, 3].map(
+                            (d) => ChoiceChip(
                               label: Text('$d ${d == 1 ? 'día' : 'días'}'),
                               selected: prefs.cutDaysBefore == d,
                               visualDensity: VisualDensity.compact,
@@ -261,8 +237,8 @@ class NotificationCenterScreen extends StatelessWidget {
                                   ),
                             ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 const Divider(height: 1),
@@ -283,20 +259,22 @@ class NotificationCenterScreen extends StatelessWidget {
                 if (prefs.paymentDueEnabled)
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                    child: Row(
-                      children: [
-                        Text(
-                          'Anticipación:',
-                          style: TextStyle(
-                            color: AppColors.textSecondary,
-                            fontSize: 12,
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Text(
+                            'Anticipación:',
+                            style: TextStyle(
+                              color: AppColors.textSecondary,
+                              fontSize: 12,
+                            ),
                           ),
-                        ),
-                        const SizedBox(width: 10),
-                        ...[1, 2, 3, 5].map(
-                          (d) => Padding(
-                            padding: const EdgeInsets.only(right: 6),
-                            child: ChoiceChip(
+                          ...[1, 2, 3, 5].map(
+                            (d) => ChoiceChip(
                               label: Text('$d ${d == 1 ? 'día' : 'días'}'),
                               selected: prefs.paymentDueDaysBefore == d,
                               visualDensity: VisualDensity.compact,
@@ -306,8 +284,8 @@ class NotificationCenterScreen extends StatelessWidget {
                                   ),
                             ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 const Divider(height: 1),
@@ -328,20 +306,22 @@ class NotificationCenterScreen extends StatelessWidget {
                 if (prefs.subscriptionsEnabled)
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                    child: Row(
-                      children: [
-                        Text(
-                          'Anticipación:',
-                          style: TextStyle(
-                            color: AppColors.textSecondary,
-                            fontSize: 12,
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Text(
+                            'Anticipación:',
+                            style: TextStyle(
+                              color: AppColors.textSecondary,
+                              fontSize: 12,
+                            ),
                           ),
-                        ),
-                        const SizedBox(width: 10),
-                        ...[1, 2, 3].map(
-                          (d) => Padding(
-                            padding: const EdgeInsets.only(right: 6),
-                            child: ChoiceChip(
+                          ...[1, 2, 3].map(
+                            (d) => ChoiceChip(
                               label: Text('$d ${d == 1 ? 'día' : 'días'}'),
                               selected: prefs.subscriptionDaysBefore == d,
                               visualDensity: VisualDensity.compact,
@@ -351,8 +331,8 @@ class NotificationCenterScreen extends StatelessWidget {
                                   ),
                             ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 const Divider(height: 1),
@@ -391,21 +371,30 @@ class NotificationCenterScreen extends StatelessWidget {
 
           const SizedBox(height: 20),
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                'Próximas alertas (${alerts.length})',
-                style: TextStyle(
-                  color: AppColors.textPrimary,
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
+              Expanded(
+                child: Text(
+                  'Próximas alertas (${alerts.length})',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: AppColors.textPrimary,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
-              Text(
-                'Toca para editar fecha',
-                style: TextStyle(
-                  color: AppColors.textSecondary.withValues(alpha: 0.8),
-                  fontSize: 12,
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  'Toca para editar fecha',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.end,
+                  style: TextStyle(
+                    color: AppColors.textSecondary.withValues(alpha: 0.8),
+                    fontSize: 12,
+                  ),
                 ),
               ),
             ],
@@ -440,58 +429,136 @@ class NotificationCenterScreen extends StatelessWidget {
                 'Cashback' => AppColors.purpleStart,
                 _ => AppColors.cyan,
               };
-              return Container(
-                margin: const EdgeInsets.only(bottom: 8),
-                decoration: BoxDecoration(
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Material(
                   color: AppColors.surface,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: AppColors.border),
-                ),
-                child: ListTile(
-                  onTap: () => _handleAlertTap(context, provider, a),
-                  leading: CircleAvatar(
-                    backgroundColor: color.withValues(alpha: 0.16),
-                    child: Icon(icon, color: color, size: 18),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    side: BorderSide(color: AppColors.border),
                   ),
-                  title: Text(
-                    a.title,
-                    style: TextStyle(
-                      color: AppColors.textPrimary,
-                      fontWeight: FontWeight.w600,
-                      fontSize: 13.5,
+                  clipBehavior: Clip.antiAlias,
+                  child: ListTile(
+                    onTap: () => _handleAlertTap(context, provider, a),
+                    leading: CircleAvatar(
+                      backgroundColor: color.withValues(alpha: 0.16),
+                      child: Icon(icon, color: color, size: 18),
                     ),
-                  ),
-                  subtitle: Text(
-                    a.subtitle,
-                    style: TextStyle(
-                      color: AppColors.textSecondary,
-                      fontSize: 12,
+                    title: Text(
+                      a.title,
+                      style: TextStyle(
+                        color: AppColors.textPrimary,
+                        fontWeight: FontWeight.w600,
+                        fontSize: 13.5,
+                      ),
                     ),
-                  ),
-                  trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        Formatters.shortDate(a.triggerDate),
-                        style: TextStyle(
-                          color: color,
-                          fontWeight: FontWeight.w700,
-                          fontSize: 11.5,
+                    subtitle: Text(
+                      Formatters.maskAmounts(a.subtitle, provider.hideBalances),
+                      style: TextStyle(
+                        color: AppColors.textSecondary,
+                        fontSize: 12,
+                      ),
+                    ),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          Formatters.shortDate(a.triggerDate),
+                          style: TextStyle(
+                            color: color,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 11.5,
+                          ),
                         ),
-                      ),
-                      const SizedBox(width: 4),
-                      Icon(
-                        Icons.edit_outlined,
-                        size: 15,
-                        color: AppColors.textMuted,
-                      ),
-                    ],
+                        const SizedBox(width: 4),
+                        Icon(
+                          Icons.edit_outlined,
+                          size: 15,
+                          color: AppColors.textMuted,
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               );
             }),
         ],
       ),
+    );
+  }
+}
+
+class _QuickDayEditorDialog extends StatefulWidget {
+  final String title;
+  final String label;
+  final int initialDay;
+  final int maxDay;
+  final Future<void> Function(int newDay) onSave;
+
+  const _QuickDayEditorDialog({
+    required this.title,
+    required this.label,
+    required this.initialDay,
+    required this.maxDay,
+    required this.onSave,
+  });
+
+  @override
+  State<_QuickDayEditorDialog> createState() => _QuickDayEditorDialogState();
+}
+
+class _QuickDayEditorDialogState extends State<_QuickDayEditorDialog> {
+  late final TextEditingController _ctrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = TextEditingController(text: widget.initialDay.toString());
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      backgroundColor: AppColors.surface,
+      title: Text(widget.title),
+      content: TextField(
+        controller: _ctrl,
+        keyboardType: TextInputType.number,
+        autofocus: true,
+        decoration: InputDecoration(
+          labelText: '${widget.label} (1 - ${widget.maxDay})',
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancelar'),
+        ),
+        ElevatedButton(
+          onPressed: () async {
+            final parsed = int.tryParse(_ctrl.text.trim());
+            if (parsed == null || parsed < 1 || parsed > widget.maxDay) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text(
+                    'Ingresa un día válido entre 1 y ${widget.maxDay}.',
+                  ),
+                ),
+              );
+              return;
+            }
+            await widget.onSave(parsed);
+            if (context.mounted) Navigator.pop(context);
+          },
+          child: const Text('Guardar'),
+        ),
+      ],
     );
   }
 }

@@ -14,6 +14,7 @@ import 'transaction_form_sheet.dart';
 class TransactionFilterList extends StatefulWidget {
   final List<FinanceTransaction> transactions;
   final AccountType? accountType;
+  final AccountType? Function(FinanceTransaction)? accountTypeResolver;
   final String emptyLabel;
   final bool showAccountName;
 
@@ -21,6 +22,7 @@ class TransactionFilterList extends StatefulWidget {
     super.key,
     required this.transactions,
     this.accountType,
+    this.accountTypeResolver,
     this.emptyLabel = 'Sin movimientos registrados aún.',
     this.showAccountName = false,
   });
@@ -78,12 +80,7 @@ class _TransactionFilterListState extends State<TransactionFilterList> {
       ];
     }
     if (t != null && t.isInvestmentOrSavings) {
-      return const [
-        'Todos',
-        'Depósitos',
-        'Retiros',
-        'Rendimientos',
-      ];
+      return const ['Todos', 'Depósitos', 'Retiros', 'Rendimientos'];
     }
     return const [
       'Todos',
@@ -128,8 +125,18 @@ class _TransactionFilterListState extends State<TransactionFilterList> {
         titleLow.contains('devoluci');
   }
 
-  bool _isPositiveDisplay(FinanceTransaction tx) {
-    if (widget.accountType != null && widget.accountType!.isDebt) {
+  AccountType? _resolveAccountType(
+    FinanceTransaction tx,
+    FinanceProvider provider,
+  ) {
+    return widget.accountTypeResolver?.call(tx) ??
+        widget.accountType ??
+        provider.accountById(tx.accountId)?.type;
+  }
+
+  bool _isPositiveDisplay(FinanceTransaction tx, {AccountType? resolvedType}) {
+    final type = resolvedType ?? widget.accountType;
+    if (type != null && type.isDebt) {
       return _isDebtCreditOrRefund(tx);
     }
     return tx.type == TransactionType.income ||
@@ -164,34 +171,39 @@ class _TransactionFilterListState extends State<TransactionFilterList> {
       );
     }
 
-    final isDebt = widget.accountType?.isDebt ?? false;
     final q = _query.toLowerCase();
     final filtered = widget.transactions.where((tx) {
+      final txType = _resolveAccountType(tx, provider);
+      final txIsDebt = txType?.isDebt ?? false;
       final catLow = tx.category.toLowerCase();
       final matchesFilter = switch (_filter) {
-        'Compras' => isDebt
-            ? !_isDebtCreditOrRefund(tx)
-            : (tx.type == TransactionType.expense &&
-                catLow != 'transferencia' &&
-                catLow != 'pago de tarjeta' &&
-                catLow != 'pago de crédito'),
-        'Pagos / Abonos' => _isDebtCreditOrRefund(tx) && !_isRefundOrCashback(tx),
+        'Compras' =>
+          txIsDebt
+              ? !_isDebtCreditOrRefund(tx)
+              : (tx.type == TransactionType.expense &&
+                    catLow != 'transferencia' &&
+                    catLow != 'pago de tarjeta' &&
+                    catLow != 'pago de crédito'),
+        'Pagos / Abonos' =>
+          _isDebtCreditOrRefund(tx) && !_isRefundOrCashback(tx),
         'Reembolsos' => _isRefundOrCashback(tx),
         'Suscripciones' => catLow == 'suscripciones',
-        'Transferencias' => tx.type == TransactionType.transfer ||
-            catLow == 'transferencia',
-        'Rendimientos' => tx.type == TransactionType.interestYield ||
-            catLow == 'rendimientos' ||
-            catLow == 'ahorro / inversión',
-        'Depósitos' => (tx.type == TransactionType.income &&
-                catLow != 'rendimientos') ||
-            (tx.type == TransactionType.transfer &&
-                tx.title.toLowerCase().contains('→')),
+        'Transferencias' =>
+          tx.type == TransactionType.transfer || catLow == 'transferencia',
+        'Rendimientos' =>
+          tx.type == TransactionType.interestYield ||
+              catLow == 'rendimientos' ||
+              catLow == 'ahorro / inversión',
+        'Depósitos' =>
+          (tx.type == TransactionType.income && catLow != 'rendimientos') ||
+              (tx.type == TransactionType.transfer &&
+                  tx.title.toLowerCase().contains('→')),
         'Retiros' => tx.type == TransactionType.expense,
         'Nómina' => catLow == 'nómina',
-        'Pagos' => tx.type == TransactionType.creditPayment ||
-            catLow == 'pago de tarjeta' ||
-            catLow == 'pago de crédito',
+        'Pagos' =>
+          tx.type == TransactionType.creditPayment ||
+              catLow == 'pago de tarjeta' ||
+              catLow == 'pago de crédito',
         _ => true,
       };
       if (!matchesFilter) return false;
@@ -203,7 +215,8 @@ class _TransactionFilterListState extends State<TransactionFilterList> {
     }).toList();
 
     final netSum = filtered.fold<double>(0.0, (sum, tx) {
-      final pos = _isPositiveDisplay(tx);
+      final txType = _resolveAccountType(tx, provider);
+      final pos = _isPositiveDisplay(tx, resolvedType: txType);
       return sum + (pos ? tx.amount : -tx.amount);
     });
 
@@ -244,41 +257,45 @@ class _TransactionFilterListState extends State<TransactionFilterList> {
                   )
                 : null,
             isDense: true,
-            contentPadding:
-                const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 12,
+              vertical: 10,
+            ),
           ),
         ),
         const SizedBox(height: 8),
-        SizedBox(
-          height: 34,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            itemCount: filters.length,
-            separatorBuilder: (_, _) => const SizedBox(width: 6),
-            itemBuilder: (_, idx) {
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: List.generate(filters.length, (idx) {
               final opt = filters[idx];
               final selected = _filter == opt;
-              return ChoiceChip(
-                label: Text(
-                  opt,
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                    color: selected
-                        ? AppColors.onPrimary
-                        : AppColors.textSecondary,
+              return Padding(
+                padding: EdgeInsets.only(
+                  right: idx < filters.length - 1 ? 6 : 0,
+                ),
+                child: ChoiceChip(
+                  label: Text(
+                    opt,
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                      color: selected
+                          ? AppColors.onPrimary
+                          : AppColors.textSecondary,
+                    ),
                   ),
+                  selected: selected,
+                  showCheckmark: false,
+                  selectedColor: AppColors.primary,
+                  backgroundColor: AppColors.surface,
+                  side: BorderSide(
+                    color: selected ? AppColors.primary : AppColors.border,
+                  ),
+                  onSelected: (_) => setState(() => _filter = opt),
                 ),
-                selected: selected,
-                showCheckmark: false,
-                selectedColor: AppColors.primary,
-                backgroundColor: AppColors.surface,
-                side: BorderSide(
-                  color: selected ? AppColors.primary : AppColors.border,
-                ),
-                onSelected: (_) => setState(() => _filter = opt),
               );
-            },
+            }),
           ),
         ),
         if (_filter != 'Todos' || _query.isNotEmpty) ...[
@@ -286,19 +303,25 @@ class _TransactionFilterListState extends State<TransactionFilterList> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                '${filtered.length} movimiento(s)',
-                style: TextStyle(
-                  color: AppColors.textMuted,
-                  fontSize: 12,
+              Flexible(
+                child: Text(
+                  '${filtered.length} ${filtered.length == 1 ? 'movimiento' : 'movimientos'}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: AppColors.textMuted, fontSize: 12),
                 ),
               ),
-              Text(
-                'Subtotal: ${hide ? '••••••' : '${netSum >= 0 ? '+' : ''}${Formatters.mxn(netSum)}'}',
-                style: TextStyle(
-                  color: netSum >= 0 ? AppColors.green : AppColors.red,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  'Subtotal: ${hide ? '••••••' : '${netSum >= 0 ? '+' : ''}${Formatters.mxn(netSum)}'}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: netSum >= 0 ? AppColors.green : AppColors.red,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
             ],
@@ -321,16 +344,20 @@ class _TransactionFilterListState extends State<TransactionFilterList> {
               : Column(
                   key: ValueKey('list_${_filter}_${q}_${filtered.length}'),
                   children: filtered.map((tx) {
+                    final txType = _resolveAccountType(tx, provider);
+                    final txIsDebt = txType?.isDebt ?? false;
                     final snapshot = provider.balanceSnapshotFor(tx);
-                    final isPositive = tx.type == TransactionType.transfer &&
+                    final isPositive =
+                        tx.type == TransactionType.transfer &&
                             snapshot != null &&
                             snapshot.delta != 0
-                        ? (isDebt ? snapshot.delta < 0 : snapshot.delta > 0)
-                        : _isPositiveDisplay(tx);
+                        ? (txIsDebt ? snapshot.delta < 0 : snapshot.delta > 0)
+                        : _isPositiveDisplay(tx, resolvedType: txType);
                     final accName = widget.showAccountName
                         ? provider.accountById(tx.accountId)?.name
                         : null;
-                    final displayCategory = isDebt &&
+                    final displayCategory =
+                        txIsDebt &&
                             _isDebtCreditOrRefund(tx) &&
                             tx.category.toLowerCase() == 'transferencia'
                         ? 'Pago de Tarjeta'
@@ -338,8 +365,10 @@ class _TransactionFilterListState extends State<TransactionFilterList> {
                     return Card(
                       margin: const EdgeInsets.only(bottom: 8),
                       child: ListTile(
-                        leading:
-                            CategoryAvatar(category: displayCategory, size: 40),
+                        leading: CategoryAvatar(
+                          category: displayCategory,
+                          size: 40,
+                        ),
                         title: Text(
                           tx.title,
                           maxLines: 1,
@@ -385,8 +414,7 @@ class _TransactionFilterListState extends State<TransactionFilterList> {
                               ? '••••••'
                               : '${isPositive ? '+' : '-'}${Formatters.mxn(tx.amount)}',
                           style: TextStyle(
-                            color:
-                                isPositive ? AppColors.green : AppColors.red,
+                            color: isPositive ? AppColors.green : AppColors.red,
                             fontWeight: FontWeight.w700,
                             fontSize: 14,
                           ),

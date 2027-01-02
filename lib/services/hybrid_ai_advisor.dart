@@ -10,10 +10,7 @@ class AdvisorReply {
   final String text;
   final String engineTag;
 
-  const AdvisorReply({
-    required this.text,
-    required this.engineTag,
-  });
+  const AdvisorReply({required this.text, required this.engineTag});
 }
 
 /// Hybrid 2-layer local AI financial advisor:
@@ -27,8 +24,20 @@ class HybridAiAdvisor {
   );
 
   static final RegExp _moneyRegex = RegExp(
-    r'\$?\s*([0-9]{1,3}(?:,[0-9]{3})+|[0-9]{3,}(?:\.[0-9]{1,2})?)',
+    r'(?:\$\s*([0-9]{1,3}(?:,[0-9]{3})+(?:\.[0-9]{1,2})?|[0-9]+(?:\.[0-9]{1,2})?)|\b([0-9]{1,3}(?:,[0-9]{3})+(?:\.[0-9]{1,2})?|[0-9]{2,}(?:\.[0-9]{1,2})?)\b(?!\s*%|\.\d))',
   );
+
+  static double _totalDebt(List<Account> accounts) => accounts
+      .where((a) => a.type.isDebt)
+      .fold<double>(0.0, (s, a) => s + a.debtOwedAmount);
+
+  static double _totalAssets(List<Account> accounts) =>
+      accounts
+          .where((a) => !a.type.isDebt)
+          .fold<double>(0.0, (s, a) => s + a.balance) +
+      accounts
+          .where((a) => a.hasCreditFavorBalance)
+          .fold<double>(0.0, (s, a) => s + a.creditFavorAmount);
 
   static Future<AdvisorReply> answer({
     required String question,
@@ -96,12 +105,8 @@ class HybridAiAdvisor {
     required String attachmentLabel,
     required String attachmentText,
   }) {
-    final totalDebt = accounts
-        .where((a) => a.type.isDebt)
-        .fold<double>(0.0, (s, a) => s + a.balance);
-    final totalAssets = accounts
-        .where((a) => !a.type.isDebt)
-        .fold<double>(0.0, (s, a) => s + a.balance);
+    final totalDebt = _totalDebt(accounts);
+    final totalAssets = _totalAssets(accounts);
     final monthlyIncome = recurringItems
         .where((r) => r.kind == RecurringKind.fixedIncome && r.isActive)
         .fold<double>(0.0, (s, r) => s + r.effectiveMonthlyAmount);
@@ -122,7 +127,9 @@ class HybridAiAdvisor {
     final buf = StringBuffer()
       ..writeln('Análisis local de "$attachmentLabel":')
       ..writeln()
-      ..writeln('• Tus finanzas actuales: Activos ${_mxn.format(totalAssets)} | Deuda actual ${_mxn.format(totalDebt)}${monthlyIncome > 0 ? ' | Ingreso fijo ${_mxn.format(monthlyIncome)}/mes' : ''}.');
+      ..writeln(
+        '• Tus finanzas actuales: Activos ${_mxn.format(totalAssets)} | Deuda actual ${_mxn.format(totalDebt)}${monthlyIncome > 0 ? ' | Ingreso fijo ${_mxn.format(monthlyIncome)}/mes' : ''}.',
+      );
 
     if (catMatch != null) {
       final catVal = double.tryParse(catMatch.group(1)!) ?? 0;
@@ -159,9 +166,12 @@ class HybridAiAdvisor {
     required List<RecurringItem> recurringItems,
   }) {
     final q = question.toLowerCase();
-    final debts = accounts.where((a) => a.type.isDebt && a.balance > 0).toList();
-    final investments =
-        accounts.where((a) => a.type.isInvestmentOrSavings).toList();
+    final debts = accounts
+        .where((a) => a.type.isDebt && a.debtOwedAmount > 0)
+        .toList();
+    final investments = accounts
+        .where((a) => a.type.isInvestmentOrSavings)
+        .toList();
     final activeSubs = recurringItems
         .where((r) => r.kind == RecurringKind.subscription && r.isActive)
         .toList();
@@ -171,14 +181,22 @@ class HybridAiAdvisor {
     final activeIncomes = recurringItems
         .where((r) => r.kind == RecurringKind.fixedIncome && r.isActive)
         .toList();
-    final monthlySubs =
-        activeSubs.fold<double>(0.0, (s, r) => s + r.effectiveMonthlyAmount);
-    final monthlyMsi =
-        activeMsi.fold<double>(0.0, (s, r) => s + r.effectiveMonthlyAmount);
-    final monthlyFixedIncome =
-        activeIncomes.fold<double>(0.0, (s, r) => s + r.effectiveMonthlyAmount);
-    final freeCashflow =
-        (monthlyFixedIncome - monthlySubs - monthlyMsi).clamp(0.0, double.infinity);
+    final monthlySubs = activeSubs.fold<double>(
+      0.0,
+      (s, r) => s + r.effectiveMonthlyAmount,
+    );
+    final monthlyMsi = activeMsi.fold<double>(
+      0.0,
+      (s, r) => s + r.effectiveMonthlyAmount,
+    );
+    final monthlyFixedIncome = activeIncomes.fold<double>(
+      0.0,
+      (s, r) => s + r.effectiveMonthlyAmount,
+    );
+    final freeCashflow = (monthlyFixedIncome - monthlySubs - monthlyMsi).clamp(
+      0.0,
+      double.infinity,
+    );
 
     // 1. Subscriptions, active MSI/credits & fixed income query
     if (_containsAny(q, [
@@ -204,14 +222,16 @@ class HybridAiAdvisor {
         '• Suscripciones activas (${activeSubs.length}): ${_mxn.format(monthlySubs)}/mes (${_mxn.format(monthlySubs * 12)}/año)',
       );
       for (final s in activeSubs.take(5)) {
-        buffer.writeln('   – ${s.name}: ${_mxn.format(s.monthlyAmount)} (día ${s.billingDay})');
+        buffer.writeln(
+          '   – ${s.name}: ${_mxn.format(s.monthlyAmount)} (día ${s.billingDay})',
+        );
       }
       buffer.writeln(
         '• Créditos / MSI activos (${activeMsi.length}): ${_mxn.format(monthlyMsi)}/mes',
       );
       for (final c in activeMsi.take(5)) {
         buffer.writeln(
-          '   – ${c.name}: ${_mxn.format(c.monthlyAmount)}/mes (${c.paidInstallments}/${c.totalInstallments})',
+          '   – ${c.name}: ${_mxn.format(c.monthlyAmount)}${c.frequency.shortSuffix} (${c.paidInstallments}/${c.totalInstallments})',
         );
       }
       buffer.writeln();
@@ -235,6 +255,8 @@ class HybridAiAdvisor {
       'en qué gasto',
       'en que gasto',
       'resumen del mes',
+      'resumen',
+      'balance',
     ])) {
       final now = DateTime.now();
       final monthExpenses = transactions.where(
@@ -243,8 +265,10 @@ class HybridAiAdvisor {
             t.date.year == now.year &&
             t.date.month == now.month,
       );
-      final totalExpense =
-          monthExpenses.fold<double>(0.0, (sum, t) => sum + t.amount);
+      final totalExpense = monthExpenses.fold<double>(
+        0.0,
+        (sum, t) => sum + t.amount,
+      );
       final byCategory = <String, double>{};
       for (final t in monthExpenses) {
         byCategory[t.category] = (byCategory[t.category] ?? 0) + t.amount;
@@ -259,16 +283,16 @@ class HybridAiAdvisor {
         buffer.writeln('• Aún no tienes egresos registrados en este mes.');
       } else {
         for (final entry in sorted.take(5)) {
-          final pct = totalExpense > 0 ? (entry.value / totalExpense) * 100 : 0.0;
+          final pct = totalExpense > 0
+              ? (entry.value / totalExpense) * 100
+              : 0.0;
           buffer.writeln(
             '• ${entry.key}: ${_mxn.format(entry.value)} (${pct.toStringAsFixed(1)}%)',
           );
         }
       }
-      final totalDebt = debts.fold<double>(0.0, (s, d) => s + d.balance);
-      final totalAssets = accounts
-          .where((a) => !a.type.isDebt)
-          .fold<double>(0.0, (s, a) => s + a.balance);
+      final totalDebt = _totalDebt(accounts);
+      final totalAssets = _totalAssets(accounts);
       buffer.writeln();
       buffer.writeln(
         '💰 Activos totales: ${_mxn.format(totalAssets)} | Deuda total: ${_mxn.format(totalDebt)}',
@@ -340,7 +364,9 @@ class HybridAiAdvisor {
               .clamp(0.0, double.infinity);
 
       buffer.writeln();
-      buffer.writeln('⚖️ Comparativa si mantienes ${_mxn.format(amount)}/mes extra:');
+      buffer.writeln(
+        '⚖️ Comparativa si mantienes ${_mxn.format(amount)}/mes extra:',
+      );
       buffer.writeln(
         '• Avalancha: liquidas en ${avalancheSim.monthsToPayoff} meses '
         '(interés aprox. ${_mxn.format(avalancheSim.totalInterestPaid)}).',
@@ -365,7 +391,7 @@ class HybridAiAdvisor {
       return buffer.toString();
     }
 
-    // 3. Investments & yields
+    // 4. Investments & yields
     if (_containsAny(q, [
       'cetes',
       'revolut',
@@ -379,8 +405,9 @@ class HybridAiAdvisor {
       if (investments.isEmpty) {
         return 'Aún no tienes cuentas de Ahorro, Apartado Revolut o Cetes registradas. Puedes agregar una desde la pestaña "Mis Cuentas" indicando su tasa anual.';
       }
-      final buffer =
-          StringBuffer('📈 Proyección estimada de tus inversiones y ahorros:\n\n');
+      final buffer = StringBuffer(
+        '📈 Proyección estimada de tus inversiones y ahorros:\n\n',
+      );
       for (final inv in investments) {
         final proj = FinancialEngine.projectInvestmentGrowth(
           currentBalance: inv.balance,
@@ -403,59 +430,15 @@ class HybridAiAdvisor {
       return buffer.toString();
     }
 
-    // 4. Spending summary / categories
-    if (_containsAny(q, ['gasto', 'gastado', 'categoría', 'categoria', 'mes', 'resumen', 'balance'])) {
-      final now = DateTime.now();
-      final monthExpenses = transactions.where(
-        (t) =>
-            t.type == TransactionType.expense &&
-            t.date.year == now.year &&
-            t.date.month == now.month,
-      );
-      final totalExpense =
-          monthExpenses.fold<double>(0.0, (sum, t) => sum + t.amount);
-      final byCategory = <String, double>{};
-      for (final t in monthExpenses) {
-        byCategory[t.category] = (byCategory[t.category] ?? 0) + t.amount;
-      }
-      final sorted = byCategory.entries.toList()
-        ..sort((a, b) => b.value.compareTo(a.value));
-
-      final buffer = StringBuffer(
-        '🧾 Resumen de tus gastos de este mes: ${_mxn.format(totalExpense)}\n\n',
-      );
-      for (final entry in sorted.take(4)) {
-        final pct = totalExpense > 0 ? (entry.value / totalExpense) * 100 : 0.0;
-        buffer.writeln(
-          '• ${entry.key}: ${_mxn.format(entry.value)} (${pct.toStringAsFixed(1)}%)',
-        );
-      }
-      final totalDebt = debts.fold<double>(0.0, (s, d) => s + d.balance);
-      final totalAssets = accounts
-          .where((a) => !a.type.isDebt)
-          .fold<double>(0.0, (s, a) => s + a.balance);
-      buffer.writeln();
-      buffer.writeln(
-        '💰 Activos totales: ${_mxn.format(totalAssets)} | Deuda total: ${_mxn.format(totalDebt)}',
-      );
-      if (monthlySubs + monthlyMsi > 0) {
-        buffer.writeln(
-          '📅 Compromisos fijos (Suscripciones + MSI): ${_mxn.format(monthlySubs + monthlyMsi)}/mes',
-        );
-      }
-      return buffer.toString();
-    }
-
     // Default helpful local snapshot
-    final totalDebt = debts.fold<double>(0.0, (s, d) => s + d.balance);
-    final totalAssets = accounts
-        .where((a) => !a.type.isDebt)
-        .fold<double>(0.0, (s, a) => s + a.balance);
+    final totalDebt = _totalDebt(accounts);
+    final totalAssets = _totalAssets(accounts);
     final highestDebt = debts.isEmpty
         ? null
-        : (List<Account>.from(debts)
-              ..sort((a, b) => b.annualInterestRate.compareTo(a.annualInterestRate)))
-            .first;
+        : (List<Account>.from(debts)..sort(
+                (a, b) => b.annualInterestRate.compareTo(a.annualInterestRate),
+              ))
+              .first;
 
     return 'Aquí tienes tu foto financiera local:\n'
         '• Activos (Débito + Ahorro + Cetes): ${_mxn.format(totalAssets)}\n'
@@ -478,18 +461,18 @@ class HybridAiAdvisor {
       final monthTxs = transactions
           .where((t) => t.date.year == m.year && t.date.month == m.month)
           .toList();
-      final incomes = monthTxs
-          .where(
-            (t) =>
-                t.type == TransactionType.income ||
-                t.type == TransactionType.interestYield,
-          )
-          .toList()
-        ..sort((a, b) => b.amount.compareTo(a.amount));
-      final expenses = monthTxs
-          .where((t) => t.type == TransactionType.expense)
-          .toList()
-        ..sort((a, b) => b.amount.compareTo(a.amount));
+      final incomes =
+          monthTxs
+              .where(
+                (t) =>
+                    t.type == TransactionType.income ||
+                    t.type == TransactionType.interestYield,
+              )
+              .toList()
+            ..sort((a, b) => b.amount.compareTo(a.amount));
+      final expenses =
+          monthTxs.where((t) => t.type == TransactionType.expense).toList()
+            ..sort((a, b) => b.amount.compareTo(a.amount));
       final incTotal = incomes.fold<double>(0.0, (s, t) => s + t.amount);
       final expTotal = expenses.fold<double>(0.0, (s, t) => s + t.amount);
 
@@ -499,19 +482,25 @@ class HybridAiAdvisor {
       if (incomes.isNotEmpty) {
         b.write('  Mayores ingresos: ');
         b.writeln(
-          incomes.take(5).map((t) {
-            final acc = accNames[t.accountId] ?? '';
-            return '${t.title} ${_mxn.format(t.amount)}${acc.isNotEmpty ? ' ($acc)' : ''}';
-          }).join('; '),
+          incomes
+              .take(5)
+              .map((t) {
+                final acc = accNames[t.accountId] ?? '';
+                return '${t.title} ${_mxn.format(t.amount)}${acc.isNotEmpty ? ' ($acc)' : ''}';
+              })
+              .join('; '),
         );
       }
       if (expenses.isNotEmpty) {
         b.write('  Mayores egresos: ');
         b.writeln(
-          expenses.take(5).map((t) {
-            final acc = accNames[t.accountId] ?? '';
-            return '${t.title} ${_mxn.format(t.amount)}${acc.isNotEmpty ? ' ($acc)' : ''}';
-          }).join('; '),
+          expenses
+              .take(5)
+              .map((t) {
+                final acc = accNames[t.accountId] ?? '';
+                return '${t.title} ${_mxn.format(t.amount)}${acc.isNotEmpty ? ' ($acc)' : ''}';
+              })
+              .join('; '),
         );
       }
       return b.toString().trimRight();
@@ -523,10 +512,21 @@ class HybridAiAdvisor {
   }
 
   static double? _extractAmount(String input) {
-    final match = _moneyRegex.firstMatch(input);
-    if (match == null) return null;
-    final clean = match.group(1)!.replaceAll(',', '');
-    return double.tryParse(clean);
+    double? bareFallback;
+    for (final match in _moneyRegex.allMatches(input)) {
+      final dollarRaw = match.group(1);
+      if (dollarRaw != null) {
+        final parsed = double.tryParse(dollarRaw.replaceAll(',', ''));
+        if (parsed != null) return parsed;
+      }
+      if (bareFallback == null) {
+        final bareRaw = match.group(2);
+        if (bareRaw != null) {
+          bareFallback = double.tryParse(bareRaw.replaceAll(',', ''));
+        }
+      }
+    }
+    return bareFallback;
   }
 
   static bool _containsAny(String source, List<String> terms) {

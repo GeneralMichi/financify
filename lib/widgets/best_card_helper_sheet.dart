@@ -93,12 +93,17 @@ class _BestCardHelperSheetState extends State<BestCardHelperSheet> {
     return result;
   }
 
-  List<String> _buildAppPromoTips(List<Account> cards, String selectedCategory) {
+  List<String> _buildAppPromoTips(
+    List<Account> cards,
+    String selectedCategory,
+  ) {
     final tips = <String>[];
     final catNorm = FinanceProvider.normalizeText(selectedCategory);
 
     for (final c in cards) {
-      final bankNorm = FinanceProvider.normalizeText('${c.institution} ${c.name}');
+      final bankNorm = FinanceProvider.normalizeText(
+        '${c.institution} ${c.name}',
+      );
       if (bankNorm.contains('didi')) {
         if (catNorm.contains('telef') ||
             catNorm.contains('internet') ||
@@ -107,7 +112,8 @@ class _BestCardHelperSheetState extends State<BestCardHelperSheet> {
           tips.add(
             'Tip ${c.name}: Pagando tiempo aire o servicios directamente desde la app de DiDi (o con tu categoría favorita activa) puedes obtener hasta 6% de cashback.',
           );
-        } else if (catNorm.contains('transporte') || catNorm.contains('aliment')) {
+        } else if (catNorm.contains('transporte') ||
+            catNorm.contains('aliment')) {
           tips.add(
             'Tip ${c.name}: En viajes DiDi y DiDi Food dentro de la app de DiDi obtienes hasta 3% de cashback.',
           );
@@ -119,8 +125,7 @@ class _BestCardHelperSheetState extends State<BestCardHelperSheet> {
         }).toList();
         if (catNorm.contains('aliment') || catNorm.contains('supermercad')) {
           final rate = rappiTier.isNotEmpty ? rappiTier.first.rate : 3.0;
-          final pct =
-              rate % 1 == 0 ? '${rate.toStringAsFixed(0)}%' : '$rate%';
+          final pct = rate % 1 == 0 ? '${rate.toStringAsFixed(0)}%' : '$rate%';
           tips.add(
             'Tip ${c.name}: Pagando dentro de la app de Rappi recibes $pct de cashback (y 5% en RappiTravel).',
           );
@@ -187,8 +192,7 @@ class _BestCardHelperSheetState extends State<BestCardHelperSheet> {
         financingDays: financingDays,
         score: score,
       );
-    }).toList()
-      ..sort((a, b) => b.score.compareTo(a.score));
+    }).toList()..sort((a, b) => b.score.compareTo(a.score));
 
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
 
@@ -286,8 +290,8 @@ class _BestCardHelperSheetState extends State<BestCardHelperSheet> {
                   final isPoints = r.card.rewardType == RewardType.points;
                   final rateText = r.rate > 0
                       ? (isPoints
-                          ? '${r.rate.toStringAsFixed(r.rate % 1 == 0 ? 0 : 1)} pts'
-                          : '${r.rate.toStringAsFixed(r.rate % 1 == 0 ? 0 : 1)}%')
+                            ? '${r.rate.toStringAsFixed(r.rate % 1 == 0 ? 0 : 1)} pts'
+                            : '${r.rate.toStringAsFixed(r.rate % 1 == 0 ? 0 : 1)}%')
                       : '0%';
                   return Container(
                     margin: const EdgeInsets.only(bottom: 10),

@@ -14,8 +14,8 @@ import '../widgets/best_card_helper_sheet.dart';
 import '../widgets/disclaimer_banner.dart';
 import '../widgets/formatters.dart';
 import '../widgets/statement_import_sheet.dart';
+import '../widgets/text_controller_scope.dart';
 import 'account_detail_pager_screen.dart';
-import 'subscriptions_credits_screen.dart';
 
 class AccountsScreen extends StatelessWidget {
   const AccountsScreen({super.key});
@@ -25,11 +25,12 @@ class AccountsScreen extends StatelessWidget {
     SavingsGoal? existing,
   }) async {
     final provider = context.read<FinanceProvider>();
-    final nameCtrl = TextEditingController(text: existing?.name ?? '');
-    final targetCtrl = TextEditingController(
-      text: existing != null ? existing.targetAmount.toStringAsFixed(0) : '',
-    );
+    final initialName = existing?.name ?? '';
+    final initialTarget = existing != null
+        ? existing.targetAmount.toStringAsFixed(0)
+        : '';
     String? accountId = existing?.accountId;
+    String? validationError;
     final savingsAccounts = provider.accounts
         .where((a) => !a.type.isDebt)
         .toList();
@@ -41,120 +42,170 @@ class AccountsScreen extends StatelessWidget {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setModalState) {
-          final bottomInset = MediaQuery.of(ctx).viewInsets.bottom;
-          return Padding(
-            padding: EdgeInsets.fromLTRB(20, 20, 20, bottomInset + 20),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  existing == null ? 'Nueva meta de ahorro' : 'Editar meta',
-                  style: TextStyle(
-                    color: AppColors.textPrimary,
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: nameCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Nombre de la meta',
-                    hintText: 'Ej. Fondo de emergencia, Viaje, Enganche',
-                  ),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: targetCtrl,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
-                  ),
-                  decoration: const InputDecoration(
-                    labelText: 'Monto objetivo (MXN)',
-                    prefixText: '\$ ',
-                  ),
-                ),
-                if (savingsAccounts.isNotEmpty) ...[
-                  const SizedBox(height: 12),
-                  DropdownButtonFormField<String?>(
-                    initialValue: savingsAccounts.any((a) => a.id == accountId)
-                        ? accountId
-                        : null,
-                    decoration: const InputDecoration(
-                      labelText: 'Cuenta vinculada (opcional)',
-                    ),
-                    dropdownColor: AppColors.surfaceElevated,
-                    items: [
-                      const DropdownMenuItem<String?>(
-                        value: null,
-                        child: Text('Suma total de ahorros e inversiones'),
+      builder: (_) => TextControllerScope(
+        initialTexts: [initialName, initialTarget],
+        builder: (ctx, controllers) {
+          final nameCtrl = controllers[0];
+          final targetCtrl = controllers[1];
+          return StatefulBuilder(
+            builder: (ctx, setModalState) {
+              final bottomInset = MediaQuery.of(ctx).viewInsets.bottom;
+              return Padding(
+                padding: EdgeInsets.fromLTRB(20, 20, 20, bottomInset + 20),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      existing == null ? 'Nueva meta de ahorro' : 'Editar meta',
+                      style: TextStyle(
+                        color: AppColors.textPrimary,
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
                       ),
-                      ...savingsAccounts.map(
-                        (a) => DropdownMenuItem<String?>(
-                          value: a.id,
-                          child: Text(a.name),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: nameCtrl,
+                      onChanged: (_) {
+                        if (validationError != null) {
+                          setModalState(() => validationError = null);
+                        }
+                      },
+                      decoration: const InputDecoration(
+                        labelText: 'Nombre de la meta',
+                        hintText: 'Ej. Fondo de emergencia, Viaje, Enganche',
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: targetCtrl,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      onChanged: (_) {
+                        if (validationError != null) {
+                          setModalState(() => validationError = null);
+                        }
+                      },
+                      decoration: const InputDecoration(
+                        labelText: 'Monto objetivo (MXN)',
+                        prefixText: '\$ ',
+                      ),
+                    ),
+                    if (savingsAccounts.isNotEmpty) ...[
+                      const SizedBox(height: 12),
+                      DropdownButtonFormField<String?>(
+                        isExpanded: true,
+                        initialValue:
+                            savingsAccounts.any((a) => a.id == accountId)
+                            ? accountId
+                            : null,
+                        decoration: const InputDecoration(
+                          labelText: 'Cuenta vinculada (opcional)',
+                        ),
+                        dropdownColor: AppColors.surfaceElevated,
+                        items: [
+                          const DropdownMenuItem<String?>(
+                            value: null,
+                            child: Text(
+                              'Suma total de ahorros e inversiones',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          ...savingsAccounts.map(
+                            (a) => DropdownMenuItem<String?>(
+                              value: a.id,
+                              child: Text(
+                                a.name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ),
+                        ],
+                        onChanged: (v) => setModalState(() => accountId = v),
+                      ),
+                    ],
+                    if (validationError != null) ...[
+                      const SizedBox(height: 10),
+                      Text(
+                        validationError!,
+                        style: TextStyle(
+                          color: AppColors.red,
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                     ],
-                    onChanged: (v) => setModalState(() => accountId = v),
-                  ),
-                ],
-                const SizedBox(height: 16),
-                Row(
-                  children: [
-                    if (existing != null) ...[
-                      OutlinedButton(
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: AppColors.red,
-                          side: BorderSide(
-                            color: AppColors.red.withValues(alpha: 0.5),
+                    const SizedBox(height: 16),
+                    Row(
+                      children: [
+                        if (existing != null) ...[
+                          OutlinedButton(
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: AppColors.red,
+                              side: BorderSide(
+                                color: AppColors.red.withValues(alpha: 0.5),
+                              ),
+                            ),
+                            onPressed: () async {
+                              await provider.deleteSavingsGoal(existing.id);
+                              if (ctx.mounted) Navigator.pop(ctx);
+                            },
+                            child: const Text('Eliminar'),
+                          ),
+                          const SizedBox(width: 10),
+                        ],
+                        Expanded(
+                          child: ElevatedButton(
+                            onPressed: () async {
+                              final name = nameCtrl.text.trim();
+                              final target =
+                                  double.tryParse(
+                                    targetCtrl.text.replaceAll(',', '').trim(),
+                                  ) ??
+                                  0.0;
+                              if (name.isEmpty) {
+                                setModalState(
+                                  () => validationError =
+                                      'Ingresa un nombre para la meta.',
+                                );
+                                return;
+                              }
+                              if (target <= 0) {
+                                setModalState(
+                                  () => validationError =
+                                      'Ingresa un monto objetivo mayor a \$0.',
+                                );
+                                return;
+                              }
+                              await provider.saveSavingsGoal(
+                                SavingsGoal(
+                                  id: existing?.id ?? const Uuid().v4(),
+                                  name: name,
+                                  targetAmount: target,
+                                  accountId: accountId,
+                                  createdAt:
+                                      existing?.createdAt ?? DateTime.now(),
+                                ),
+                              );
+                              if (ctx.mounted) Navigator.pop(ctx);
+                            },
+                            child: const Text('Guardar meta'),
                           ),
                         ),
-                        onPressed: () async {
-                          await provider.deleteSavingsGoal(existing.id);
-                          if (ctx.mounted) Navigator.pop(ctx);
-                        },
-                        child: const Text('Eliminar'),
-                      ),
-                      const SizedBox(width: 10),
-                    ],
-                    Expanded(
-                      child: ElevatedButton(
-                        onPressed: () async {
-                          final name = nameCtrl.text.trim();
-                          final target =
-                              double.tryParse(
-                                targetCtrl.text.replaceAll(',', '').trim(),
-                              ) ??
-                              0.0;
-                          if (name.isEmpty || target <= 0) return;
-                          await provider.saveSavingsGoal(
-                            SavingsGoal(
-                              id: existing?.id ?? const Uuid().v4(),
-                              name: name,
-                              targetAmount: target,
-                              accountId: accountId,
-                              createdAt: existing?.createdAt ?? DateTime.now(),
-                            ),
-                          );
-                          if (ctx.mounted) Navigator.pop(ctx);
-                        },
-                        child: const Text('Guardar meta'),
-                      ),
+                      ],
                     ),
                   ],
                 ),
-              ],
-            ),
+              );
+            },
           );
         },
       ),
     );
-    nameCtrl.dispose();
-    targetCtrl.dispose();
   }
 
   @override
@@ -179,18 +230,6 @@ class AccountsScreen extends StatelessWidget {
             ),
             tooltip: hidden ? 'Mostrar saldos' : 'Ocultar saldos (Privacidad)',
             onPressed: () => provider.toggleHideBalances(),
-          ),
-          IconButton(
-            icon: const Icon(Icons.subscriptions_outlined),
-            tooltip: 'Suscripciones y Créditos Activos (MSI)',
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => const SubscriptionsCreditsScreen(),
-                ),
-              );
-            },
           ),
           IconButton(
             icon: const Icon(Icons.upload_file_rounded),
@@ -268,7 +307,7 @@ class AccountsScreen extends StatelessWidget {
                             provider.totalDebt,
                             hidden,
                           ),
-                          color: AppColors.red,
+                          color: AppColors.textPrimary,
                         ),
                       ),
                     ],
@@ -397,11 +436,14 @@ class AccountsScreen extends StatelessWidget {
                         ),
                         const SizedBox(width: 14),
                         Expanded(
+                          flex: 3,
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
                                 acc.name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
                                   color: Colors.white,
                                   fontWeight: FontWeight.w800,
@@ -411,6 +453,8 @@ class AccountsScreen extends StatelessWidget {
                               const SizedBox(height: 2),
                               Text(
                                 '${acc.institution.isNotEmpty ? '${acc.institution} • ' : ''}${acc.type.label}${acc.lastFourDigits != '0000' ? ' •••• ${acc.lastFourDigits}' : ''}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
                                   color: Colors.white.withValues(alpha: 0.82),
                                   fontSize: 12,
@@ -420,6 +464,8 @@ class AccountsScreen extends StatelessWidget {
                                 const SizedBox(height: 5),
                                 Text(
                                   'Disp: ${Formatters.mxnMaybeHidden(acc.balance, hidden)} • ${subs.length} ${subs.length == 1 ? 'apartado' : 'apartados'}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(
                                     color: Color(0xFFD1FAE5),
                                     fontSize: 12,
@@ -431,6 +477,8 @@ class AccountsScreen extends StatelessWidget {
                                 const SizedBox(height: 5),
                                 Text(
                                   '${acc.annualInterestRate.toStringAsFixed(2)}% anual • ~${Formatters.mxnMaybeHidden(acc.estimatedMonthlyYield, hidden)}/mes aprox.',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(
                                     color: Color(0xFFD1FAE5),
                                     fontSize: 12,
@@ -441,6 +489,8 @@ class AccountsScreen extends StatelessWidget {
                                 const SizedBox(height: 5),
                                 const Text(
                                   'Saldo a favor disponible',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
                                     color: Color(0xFFA7F3D0),
                                     fontSize: 12,
@@ -451,6 +501,8 @@ class AccountsScreen extends StatelessWidget {
                                 const SizedBox(height: 5),
                                 Text(
                                   'Recomendado: ${Formatters.mxnMaybeHidden(acc.recommendedPayment, hidden)} • Día ${acc.paymentDueDay}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(
                                     color: Color(0xFFFEF3C7),
                                     fontSize: 12,
@@ -462,31 +514,63 @@ class AccountsScreen extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(width: 8),
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: [
-                            Text(
-                              acc.hasCreditFavorBalance
-                                  ? '+${Formatters.mxnMaybeHidden(displayBalance, hidden)}'
-                                  : Formatters.mxnMaybeHidden(
-                                      displayBalance,
-                                      hidden,
+                        Flexible(
+                          flex: 2,
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerRight,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              children: [
+                                Text(
+                                  acc.hasCreditFavorBalance
+                                      ? (hidden
+                                            ? '••••••'
+                                            : '+${Formatters.mxn(displayBalance)}')
+                                      : Formatters.mxnMaybeHidden(
+                                          displayBalance,
+                                          hidden,
+                                        ),
+                                  maxLines: 1,
+                                  style: TextStyle(
+                                    color: acc.hasCreditFavorBalance
+                                        ? const Color(0xFFA7F3D0)
+                                        : Colors.white,
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 16,
+                                  ),
+                                ),
+                                if (acc.type.isDebt &&
+                                    !acc.hasCreditFavorBalance)
+                                  Text(
+                                    acc.type == AccountType.creditCard &&
+                                            acc.creditLimit > 0 &&
+                                            acc.balance > acc.creditLimit
+                                        ? 'Sobregirada'
+                                        : 'Deuda',
+                                    maxLines: 1,
+                                    style: TextStyle(
+                                      color:
+                                          acc.type == AccountType.creditCard &&
+                                              acc.creditLimit > 0 &&
+                                              acc.balance > acc.creditLimit
+                                          ? const Color(0xFFFCA5A5)
+                                          : Colors.white.withValues(
+                                              alpha: 0.78,
+                                            ),
+                                      fontSize: 10.5,
+                                      fontWeight: FontWeight.w600,
                                     ),
-                              style: TextStyle(
-                                color: acc.hasCreditFavorBalance
-                                    ? const Color(0xFFA7F3D0)
-                                    : Colors.white,
-                                fontWeight: FontWeight.w800,
-                                fontSize: 16,
-                              ),
+                                  ),
+                                const SizedBox(height: 4),
+                                Icon(
+                                  Icons.chevron_right_rounded,
+                                  color: Colors.white.withValues(alpha: 0.78),
+                                  size: 18,
+                                ),
+                              ],
                             ),
-                            const SizedBox(height: 4),
-                            Icon(
-                              Icons.chevron_right_rounded,
-                              color: Colors.white.withValues(alpha: 0.78),
-                              size: 18,
-                            ),
-                          ],
+                          ),
                         ),
                       ],
                     ),
@@ -500,12 +584,16 @@ class AccountsScreen extends StatelessWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  'Metas de ahorro',
-                  style: TextStyle(
-                    color: AppColors.textPrimary,
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
+                Expanded(
+                  child: Text(
+                    'Metas de ahorro',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: AppColors.textPrimary,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
                 TextButton.icon(

@@ -108,18 +108,21 @@ class AccountCardWidget extends StatelessWidget {
     } catch (_) {}
 
     final isFavor = account.hasCreditFavorBalance;
-    final shownBalance = displayBalanceOverride ??
+    final shownBalance =
+        displayBalanceOverride ??
         (isFavor ? account.creditFavorAmount : account.balance);
     final balanceLabel = isFavor
         ? 'Saldo a favor'
         : (account.type.isDebt
-            ? 'Saldo actual (deuda)'
-            : (subAccountCount > 0 ? 'Saldo total (con apartados)' : 'Saldo disponible'));
+              ? 'Saldo actual (deuda)'
+              : (subAccountCount > 0
+                    ? 'Saldo total (con apartados)'
+                    : 'Saldo disponible'));
 
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
           gradient: LinearGradient(
             colors: gradient,
@@ -148,10 +151,10 @@ class AccountCardWidget extends StatelessWidget {
                 BankEmblem(
                   institution: account.institution,
                   fallbackName: account.name,
-                  size: 38,
+                  size: 36,
                   onCard: true,
                 ),
-                const SizedBox(width: 11),
+                const SizedBox(width: 10),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -160,6 +163,8 @@ class AccountCardWidget extends StatelessWidget {
                         account.institution.isNotEmpty
                             ? account.institution
                             : account.type.shortLabel,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           color: Colors.white.withValues(alpha: 0.8),
                           fontSize: 12,
@@ -173,13 +178,14 @@ class AccountCardWidget extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
                           color: Colors.white,
-                          fontSize: 17,
+                          fontSize: 16,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
                     ],
                   ),
                 ),
+                const SizedBox(width: 6),
                 Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 10,
@@ -193,6 +199,8 @@ class AccountCardWidget extends StatelessWidget {
                   ),
                   child: Text(
                     isFavor ? 'A favor' : account.type.shortLabel,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       color: isFavor ? const Color(0xFFA7F3D0) : Colors.white,
                       fontSize: 11,
@@ -202,12 +210,15 @@ class AccountCardWidget extends StatelessWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 10),
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
                   balanceLabel,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     color: isFavor
                         ? const Color(0xFFA7F3D0)
@@ -216,96 +227,129 @@ class AccountCardWidget extends StatelessWidget {
                     fontWeight: isFavor ? FontWeight.w600 : FontWeight.w400,
                   ),
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  Formatters.mxnMaybeHidden(shownBalance, hide),
-                  style: TextStyle(
-                    color: isFavor ? const Color(0xFFA7F3D0) : Colors.white,
-                    fontSize: 28,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -0.6,
+                const SizedBox(height: 2),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    Formatters.mxnMaybeHidden(shownBalance, hide),
+                    maxLines: 1,
+                    style: TextStyle(
+                      color: isFavor ? const Color(0xFFA7F3D0) : Colors.white,
+                      fontSize: 26,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.6,
+                    ),
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 8),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  account.type == AccountType.loan
-                      ? (account.minimumPayment > 0
-                          ? 'Cuota (${account.paymentFrequency.shortSuffix}): ${Formatters.mxnMaybeHidden(account.minimumPayment, hide)}'
-                          : account.paymentScheduleShortLabel)
-                      : (account.type.isInvestmentOrSavings
-                          ? account.type.shortLabel
-                          : '•••• ${account.lastFourDigits}'),
-                  style: TextStyle(
-                    color: Colors.white.withValues(alpha: 0.85),
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: account.type == AccountType.loan ||
-                            account.type.isInvestmentOrSavings
-                        ? 0.2
-                        : 1.2,
+                Flexible(
+                  child: Text(
+                    account.type == AccountType.loan
+                        ? (account.minimumPayment > 0
+                              ? 'Cuota (${account.paymentFrequency.shortSuffix}): ${Formatters.mxnMaybeHidden(account.minimumPayment, hide)}'
+                              : account.paymentScheduleShortLabel)
+                        : (account.type.isInvestmentOrSavings ||
+                                  account.lastFourDigits == '0000'
+                              ? account.type.shortLabel
+                              : '•••• ${account.lastFourDigits}'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: Colors.white.withValues(alpha: 0.85),
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing:
+                          account.type == AccountType.loan ||
+                              account.type.isInvestmentOrSavings ||
+                              account.lastFourDigits == '0000'
+                          ? 0.2
+                          : 1.2,
+                    ),
                   ),
                 ),
+                const SizedBox(width: 8),
                 if (subAccountCount > 0)
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Colors.black.withValues(alpha: 0.24),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Text(
-                      'Base: ${Formatters.mxnMaybeHidden(account.balance, hide)} • $subAccountCount ${subAccountCount == 1 ? 'apartado' : 'apartados'}',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
+                  Flexible(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: 0.24),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Text(
+                        'Base: ${Formatters.mxnMaybeHidden(account.balance, hide)} • $subAccountCount ${subAccountCount == 1 ? 'apartado' : 'apartados'}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
                   )
                 else if (account.type.isInvestmentOrSavings &&
                     account.annualInterestRate > 0)
-                  Text(
-                    '${account.annualInterestRate.toStringAsFixed(2)}% anual',
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
+                  Flexible(
+                    child: Text(
+                      '${account.annualInterestRate.toStringAsFixed(2)}% anual',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   )
                 else if (account.type == AccountType.loan &&
                     account.creditLimit > 0)
-                  Text(
-                    'Liquidado: ${(((account.creditLimit - account.balance).clamp(0.0, account.creditLimit) / account.creditLimit) * 100).round()}%',
-                    style: const TextStyle(
-                      color: Color(0xFFA7F3D0),
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
+                  Flexible(
+                    child: Text(
+                      'Liquidado: ${(((account.creditLimit - account.balance).clamp(0.0, account.creditLimit) / account.creditLimit) * 100).round()}%',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Color(0xFFA7F3D0),
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   )
                 else if (account.type == AccountType.creditCard &&
                     account.creditLimit > 0)
-                  Text(
-                    'Libre: ${Formatters.mxnMaybeHidden(account.availableCredit, hide)}',
-                    style: TextStyle(
-                      color: Colors.white.withValues(alpha: 0.9),
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
+                  Flexible(
+                    child: Text(
+                      'Libre: ${Formatters.mxnMaybeHidden(account.availableCredit, hide)}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: Colors.white.withValues(alpha: 0.9),
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   )
                 else if (account.type.isDebt)
-                  Text(
-                    'Pago día ${account.paymentDueDay}',
-                    style: TextStyle(
-                      color: Colors.white.withValues(alpha: 0.85),
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
+                  Flexible(
+                    child: Text(
+                      'Pago día ${account.paymentDueDay}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: Colors.white.withValues(alpha: 0.85),
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
               ],

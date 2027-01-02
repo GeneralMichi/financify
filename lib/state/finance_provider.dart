@@ -24,7 +24,8 @@ import '../widgets/category_icons.dart';
 class ScheduledAlertItem {
   final String title;
   final String subtitle;
-  final String category; // 'Corte' | 'Pago' | 'Suscripción' | 'Buró / Zenfi' | 'Cashback'
+  final String
+  category; // 'Corte' | 'Pago' | 'Suscripción' | 'Buró / Zenfi' | 'Cashback'
   final DateTime triggerDate;
   final bool enabled;
   final String? accountId;
@@ -193,14 +194,17 @@ class FinanceProvider extends ChangeNotifier {
         return -tx.amount;
       case TransactionType.transfer:
         // 1. Arrow direction (e.g. "Instant Access Savings > Personal", "Personal → Debts")
-        final arrowMatch = RegExp(r'^(.+?)\s*(?:>|->|→)\s*(.+)$').firstMatch(normTitle);
+        final arrowMatch = RegExp(r'^(.+?)\s*(?:>|->|→)\s*(.+)$')
+            .firstMatch(normTitle);
         if (arrowMatch != null) {
           final left = arrowMatch.group(1)!.trim();
           final right = arrowMatch.group(2)!.trim();
-          final leftIsPersonal = left.contains('personal') ||
+          final leftIsPersonal =
+              left.contains('personal') ||
               left.contains('debito') ||
               left.contains('checking');
-          final rightIsPersonal = right.contains('personal') ||
+          final rightIsPersonal =
+              right.contains('personal') ||
               right.contains('debito') ||
               right.contains('checking');
           if (account.type.isInvestmentOrSavings) {
@@ -246,7 +250,8 @@ class FinanceProvider extends ChangeNotifier {
   /// Computes before/after balance snapshots for every transaction of [account]
   /// by walking backward from [account.balance] through [accountTransactions]
   /// sorted newest-first.
-  static Map<String, TransactionBalanceSnapshot> computeAccountBalanceSnapshots({
+  static Map<String, TransactionBalanceSnapshot>
+  computeAccountBalanceSnapshots({
     required Account account,
     required List<FinanceTransaction> accountTransactions,
   }) {
@@ -291,10 +296,7 @@ class FinanceProvider extends ChangeNotifier {
       final txs = byAccount[acc.id];
       if (txs == null || txs.isEmpty) continue;
       all.addAll(
-        computeAccountBalanceSnapshots(
-          account: acc,
-          accountTransactions: txs,
-        ),
+        computeAccountBalanceSnapshots(account: acc, accountTransactions: txs),
       );
     }
     return all;
@@ -307,14 +309,12 @@ class FinanceProvider extends ChangeNotifier {
       _recurringItems.where((r) => r.isPendingConfirmation).toList();
   List<RecurringItem> get subscriptions => _recurringItems
       .where(
-        (r) =>
-            r.kind == RecurringKind.subscription && !r.isPendingConfirmation,
+        (r) => r.kind == RecurringKind.subscription && !r.isPendingConfirmation,
       )
       .toList();
   List<RecurringItem> get activeCredits => _recurringItems
       .where(
-        (r) =>
-            r.kind == RecurringKind.activeCredit && !r.isPendingConfirmation,
+        (r) => r.kind == RecurringKind.activeCredit && !r.isPendingConfirmation,
       )
       .toList();
   List<RecurringItem> get fixedIncomes => _recurringItems
@@ -327,10 +327,10 @@ class FinanceProvider extends ChangeNotifier {
       List.unmodifiable(_savedChatSessions);
   bool get hideBalances => _prefs.hideBalances;
   ThemeMode get themeMode => switch (_prefs.themeMode) {
-        'light' => ThemeMode.light,
-        'system' => ThemeMode.system,
-        _ => ThemeMode.dark,
-      };
+    'light' => ThemeMode.light,
+    'system' => ThemeMode.system,
+    _ => ThemeMode.dark,
+  };
   NotificationPrefs get notificationPrefs => _prefs.notificationPrefs;
   Map<String, double> get categoryBudgets =>
       Map.unmodifiable(_prefs.categoryBudgets);
@@ -347,8 +347,9 @@ class FinanceProvider extends ChangeNotifier {
       _permissionsStatus.notificationListenerGranted;
   LocalAiCapability get aiCapability => _aiCapability;
 
-  bool get hasLegacySampleData => _accounts
-      .any((a) => DatabaseHelper.legacySampleAccountIds.contains(a.id));
+  bool get hasLegacySampleData => _accounts.any(
+    (a) => DatabaseHelper.legacySampleAccountIds.contains(a.id),
+  );
 
   /// Top-level accounts shown in Home carousel and Accounts list (excludes sub-accounts/pockets linked to a parent).
   List<Account> get topLevelAccounts {
@@ -380,14 +381,19 @@ class FinanceProvider extends ChangeNotifier {
     final order = <String>[];
 
     for (final acc in topAccounts) {
-      final catalog = MexicanBankCatalog.findByName(acc.institution) ??
+      final catalog =
+          MexicanBankCatalog.findByName(acc.institution) ??
           MexicanBankCatalog.findByName(acc.name);
-      final key = catalog?.id ??
+      final key =
+          catalog?.id ??
           (acc.institution.trim().isNotEmpty
               ? normalizeText(acc.institution)
               : acc.id);
-      final displayName = catalog?.name ??
-          (acc.institution.trim().isNotEmpty ? acc.institution.trim() : acc.name);
+      final displayName =
+          catalog?.name ??
+          (acc.institution.trim().isNotEmpty
+              ? acc.institution.trim()
+              : acc.name);
       if (!grouped.containsKey(key)) {
         order.add(key);
         grouped[key] = [];
@@ -591,10 +597,7 @@ class FinanceProvider extends ChangeNotifier {
 
     // Must look like a person's full name: at least 2 alphabetic words (no digits).
     if (RegExp(r'\d').hasMatch(candidate)) return null;
-    final words = candidate
-        .split(' ')
-        .where((w) => w.length >= 2)
-        .toList();
+    final words = candidate.split(' ').where((w) => w.length >= 2).toList();
     if (words.length < 2 || words.length > 6) return null;
     return candidate;
   }
@@ -695,8 +698,8 @@ class FinanceProvider extends ChangeNotifier {
     final updatedNotes = sourceTx.notes.trim().isEmpty
         ? 'Cuenta destino: ${destinationAccount.name}'
         : (sourceTx.notes.contains(destinationAccount.name)
-            ? sourceTx.notes
-            : '${sourceTx.notes.trim()} • Cuenta destino: ${destinationAccount.name}');
+              ? sourceTx.notes
+              : '${sourceTx.notes.trim()} • Cuenta destino: ${destinationAccount.name}');
 
     final updatedSource = sourceTx.copyWith(
       type: TransactionType.transfer,
@@ -730,7 +733,6 @@ class FinanceProvider extends ChangeNotifier {
 
       final newDestBalance = destinationAccount.type.isDebt
           ? (destinationAccount.balance - sourceTx.amount)
-              .clamp(0.0, double.infinity)
           : destinationAccount.balance + sourceTx.amount;
       await _db.upsertAccount(
         destinationAccount.copyWith(balance: newDestBalance),
@@ -740,6 +742,9 @@ class FinanceProvider extends ChangeNotifier {
 
     _accounts = _applyAccountOrder(await _db.getAccounts());
     _transactions = await _db.getTransactions();
+    if (destinationAccount.type == AccountType.loan) {
+      await _syncLoanRecurringItems();
+    }
     notifyListeners();
     return createdCounterpart;
   }
@@ -989,7 +994,6 @@ class FinanceProvider extends ChangeNotifier {
     } catch (_) {}
   }
 
-
   /// Pull-to-refresh: reloads everything from local storage, re-syncs loans with
   /// their Pagos entries and recomputes derived amounts.
   Future<void> refreshData() async {
@@ -1023,8 +1027,7 @@ class FinanceProvider extends ChangeNotifier {
         if (r.kind != RecurringKind.activeCredit) return false;
         if (r.accountId == loan.id) return true;
         if (r.accountId != null && r.accountId!.isNotEmpty) return false;
-        return loanName.isNotEmpty &&
-            normalizeText(r.name).contains(loanName);
+        return loanName.isNotEmpty && normalizeText(r.name).contains(loanName);
       }).toList();
 
       final freq = _recurringFrequencyFor(loan.paymentFrequency);
@@ -1043,19 +1046,26 @@ class FinanceProvider extends ChangeNotifier {
         await _db.deleteRecurringItem(dup.id);
         changed = true;
       }
+      final isPaidOff =
+          loan.balance <= 0.01 ||
+          (keeper.totalInstallments > 0 &&
+              keeper.paidInstallments >= keeper.totalInstallments);
       final updated = keeper.copyWith(
         accountId: loan.id,
-        monthlyAmount:
-            loan.minimumPayment > 0 ? loan.minimumPayment : keeper.monthlyAmount,
+        monthlyAmount: loan.minimumPayment > 0
+            ? loan.minimumPayment
+            : keeper.monthlyAmount,
         frequency: freq,
         billingDay: day,
         secondBillingDay: second,
-        remainingBalance: loan.balance,
-        totalOriginalAmount:
-            loan.creditLimit > 0 ? loan.creditLimit : keeper.totalOriginalAmount,
+        remainingBalance: loan.balance.clamp(0.0, double.infinity).toDouble(),
+        totalOriginalAmount: loan.creditLimit > 0
+            ? loan.creditLimit
+            : keeper.totalOriginalAmount,
         interestRate: loan.annualInterestRate > 0
             ? loan.annualInterestRate
             : keeper.interestRate,
+        isActive: isPaidOff ? false : keeper.isActive,
       );
       if (updated.monthlyAmount != keeper.monthlyAmount ||
           updated.frequency != keeper.frequency ||
@@ -1064,7 +1074,8 @@ class FinanceProvider extends ChangeNotifier {
           updated.remainingBalance != keeper.remainingBalance ||
           updated.totalOriginalAmount != keeper.totalOriginalAmount ||
           updated.interestRate != keeper.interestRate ||
-          updated.accountId != keeper.accountId) {
+          updated.accountId != keeper.accountId ||
+          updated.isActive != keeper.isActive) {
         await _db.upsertRecurringItem(updated);
         changed = true;
       }
@@ -1229,11 +1240,12 @@ class FinanceProvider extends ChangeNotifier {
     final kept = <FinanceTransaction>[];
     final toDelete = <String>[];
 
-    String normTitle(String s) => normalizeText(s)
-        .replaceFirst(RegExp(r'^(?:a|de|para)\s+'), '')
-        .replaceAll(RegExp(r'[^a-z0-9\s]'), ' ')
-        .replaceAll(RegExp(r'\s+'), ' ')
-        .trim();
+    String normTitle(String s) =>
+        normalizeText(s)
+            .replaceFirst(RegExp(r'^(?:a|de|para)\s+'), '')
+            .replaceAll(RegExp(r'[^a-z0-9\s]'), ' ')
+            .replaceAll(RegExp(r'\s+'), ' ')
+            .trim();
 
     bool isTransferLike(FinanceTransaction t) {
       final nt = normalizeText(t.title);
@@ -1245,8 +1257,9 @@ class FinanceProvider extends ChangeNotifier {
     }
 
     for (final tx in _transactions) {
-      final sameAccountKept =
-          kept.where((k) => k.accountId == tx.accountId).toList();
+      final sameAccountKept = kept
+          .where((k) => k.accountId == tx.accountId)
+          .toList();
       final isDup = sameAccountKept.any((k) {
         if ((k.amount - tx.amount).abs() > 0.01) return false;
         if (k.date.year != tx.date.year ||
@@ -1259,7 +1272,7 @@ class FinanceProvider extends ChangeNotifier {
         // Exact match after stripping accents & "A/De" prefix (catches Metrobus vs Metrobús)
         if (a == b) return true;
 
-        // Shared 2+ significant words (e.g. "leslie jakeline salas" vs "leslie jakelin salas")
+        // Shared 2+ significant words (e.g. "maria gomez ruiz" vs "maria gomez ruis")
         final aWords = a.split(' ').where((w) => w.length >= 4).toSet();
         final bWords = b.split(' ').where((w) => w.length >= 4).toSet();
         if (aWords.isNotEmpty &&
@@ -1307,7 +1320,8 @@ class FinanceProvider extends ChangeNotifier {
         (r) =>
             r.kind == RecurringKind.subscription &&
             r.name.toLowerCase() == subName.toLowerCase() &&
-            (r.accountId == tx.accountId || (r.monthlyAmount - tx.amount).abs() < 5),
+            (r.accountId == tx.accountId ||
+                (r.monthlyAmount - tx.amount).abs() < 5),
       );
       if (alreadyExists) continue;
 
@@ -1354,14 +1368,17 @@ class FinanceProvider extends ChangeNotifier {
       );
       if (hasYieldToday) continue;
 
-      final dailyYield =
-          double.parse((acc.balance * (acc.annualInterestRate / 100.0) / 365.0).toStringAsFixed(2));
+      final dailyYield = double.parse(
+        (acc.balance * (acc.annualInterestRate / 100.0) / 365.0)
+            .toStringAsFixed(2),
+      );
       if (dailyYield < 0.01) continue;
 
       final tx = FinanceTransaction(
         id: _uuid.v4(),
         accountId: acc.id,
-        title: 'Rendimiento diario estimado (${acc.annualInterestRate.toStringAsFixed(1)}%)',
+        title:
+            'Rendimiento diario estimado (${acc.annualInterestRate.toStringAsFixed(1)}%)',
         amount: dailyYield,
         type: TransactionType.interestYield,
         category: 'Rendimientos',
@@ -1370,9 +1387,7 @@ class FinanceProvider extends ChangeNotifier {
         notes: 'Cálculo local aproximado (se reemplaza al importar tu estado de cuenta)',
       );
       await _db.upsertTransaction(tx);
-      await _db.upsertAccount(
-        acc.copyWith(balance: acc.balance + dailyYield),
-      );
+      await _db.upsertAccount(acc.copyWith(balance: acc.balance + dailyYield));
       created++;
     }
 
@@ -1504,7 +1519,9 @@ class FinanceProvider extends ChangeNotifier {
   }
 
   Future<bool> sendTestReminderNotification() async {
-    final debts = _accounts.where((a) => a.type.isDebt && a.balance > 0).toList();
+    final debts = _accounts
+        .where((a) => a.type.isDebt && a.balance > 0)
+        .toList();
     if (debts.isNotEmpty) {
       final card = debts.first;
       return NativeBridge.showInstantNotification(
@@ -1517,8 +1534,7 @@ class FinanceProvider extends ChangeNotifier {
     return NativeBridge.showInstantNotification(
       id: 9001,
       title: 'Financify • Notificaciones activas',
-      body:
-          'Te avisaremos 3 días y 1 día antes de la fecha límite de pago de tus tarjetas y suscripciones.',
+      body: 'Te avisaremos 3 días y 1 día antes de la fecha límite de pago de tus tarjetas y suscripciones.',
     );
   }
 
@@ -1552,6 +1568,7 @@ class FinanceProvider extends ChangeNotifier {
     await _db.deleteAccount(id);
     _accounts = _applyAccountOrder(await _db.getAccounts());
     _transactions = await _db.getTransactions();
+    _recurringItems = await _db.getRecurringItems();
     notifyListeners();
   }
 
@@ -1576,26 +1593,47 @@ class FinanceProvider extends ChangeNotifier {
       0,
       credit.totalInstallments > 0 ? credit.totalInstallments : 999,
     );
-    var nextBalance = (credit.remainingBalance - credit.monthlyAmount)
-        .clamp(0.0, double.infinity);
+    var nextBalance = (credit.remainingBalance - credit.monthlyAmount).clamp(
+      0.0,
+      double.infinity,
+    );
 
-    // Loans: the installment also reduces the loan account balance (principal part).
+    // Loans: the installment also reduces the loan account balance and logs a creditPayment tx.
     Account? loan;
     for (final a in _accounts) {
       if (a.id == credit.accountId && a.type == AccountType.loan) loan = a;
     }
     if (loan != null) {
-      final principal = (credit.monthlyAmount - loan.estimatedInterestPerPeriod)
-          .clamp(0.0, credit.monthlyAmount);
-      final newLoanBalance =
-          (loan.balance - principal).clamp(0.0, double.infinity).toDouble();
-      await saveAccount(loan.copyWith(balance: newLoanBalance));
+      final interestEst = loan.estimatedInterestPerPeriod;
+      final principal = credit.monthlyAmount > interestEst
+          ? (credit.monthlyAmount - interestEst)
+          : credit.monthlyAmount;
+      final newLoanBalance = (loan.balance - principal)
+          .clamp(0.0, double.infinity)
+          .toDouble();
+      final paymentTx = FinanceTransaction(
+        id: _uuid.v4(),
+        accountId: loan.id,
+        title: 'Pago cuota ${credit.name}',
+        amount: credit.monthlyAmount,
+        type: TransactionType.creditPayment,
+        category: 'Pago de Crédito',
+        date: DateTime.now(),
+        source: TransactionSource.manual,
+        notes: credit.totalInstallments > 0
+            ? 'Cuota $nextPaid/${credit.totalInstallments} registrada desde Pagos'
+            : 'Cuota registrada desde Pagos',
+      );
+      await _db.upsertTransaction(paymentTx);
+      await _db.upsertAccount(loan.copyWith(balance: newLoanBalance));
+      _accounts = _applyAccountOrder(await _db.getAccounts());
+      _transactions = await _db.getTransactions();
       nextBalance = newLoanBalance;
     }
 
-    final stillActive = credit.totalInstallments == 0
-        ? nextBalance > 0
-        : nextPaid < credit.totalInstallments;
+    final stillActive =
+        nextBalance > 0.01 &&
+        (credit.totalInstallments == 0 || nextPaid < credit.totalInstallments);
 
     await saveRecurringItem(
       credit.copyWith(
@@ -1608,11 +1646,9 @@ class FinanceProvider extends ChangeNotifier {
 
   /// Logs a fixed income/salary deposit into its linked account (or first non-debt account).
   Future<bool> registerFixedIncomeReceived(RecurringItem income) async {
-    final targetId = income.accountId ??
-        _accounts
-            .where((a) => !a.type.isDebt)
-            .map((a) => a.id)
-            .firstOrNull;
+    final targetId =
+        income.accountId ??
+        _accounts.where((a) => !a.type.isDebt).map((a) => a.id).firstOrNull;
     if (targetId == null) return false;
 
     final tx = FinanceTransaction(
@@ -1663,8 +1699,8 @@ class FinanceProvider extends ChangeNotifier {
           // Auto-match existing account by institution + type when called programmatically
           for (final a in _accounts) {
             if (a.institution.toLowerCase().contains(
-                      snap.institution.toLowerCase(),
-                    ) &&
+                  snap.institution.toLowerCase(),
+                ) &&
                 a.type == snap.suggestedType) {
               existing = a;
               break;
@@ -1673,7 +1709,8 @@ class FinanceProvider extends ChangeNotifier {
         }
 
         // Protect against OCR failing to read balance ($0.00) wiping out an existing balance.
-        final newBal = (updateCurrentBalance &&
+        final newBal =
+            (updateCurrentBalance &&
                 (snap.balance > 0 || existing == null || existing.balance <= 0))
             ? snap.balance
             : (existing?.balance ?? snap.balance);
@@ -1681,7 +1718,8 @@ class FinanceProvider extends ChangeNotifier {
         // Automatically nest savings/yield pockets under their parent bank account
         // (e.g. Revolut • Debts -> Revolut MXN, Cajita Nu -> Cuenta Nu) so they never clutter Home.
         String? resolvedParentId = existing?.parentAccountId;
-        if (resolvedParentId == null && snap.suggestedType.isInvestmentOrSavings) {
+        if (resolvedParentId == null &&
+            snap.suggestedType.isInvestmentOrSavings) {
           if (debitSaved != null) {
             resolvedParentId = debitSaved.id;
           } else if (targetAccountId != null) {
@@ -1694,9 +1732,9 @@ class FinanceProvider extends ChangeNotifier {
             for (final a in topLevelAccounts) {
               if (!a.type.isDebt &&
                   a.id != existing?.id &&
-                  a.institution
-                      .toLowerCase()
-                      .contains(snap.institution.toLowerCase())) {
+                  a.institution.toLowerCase().contains(
+                    snap.institution.toLowerCase(),
+                  )) {
                 resolvedParentId = a.id;
                 break;
               }
@@ -1717,15 +1755,18 @@ class FinanceProvider extends ChangeNotifier {
           annualInterestRate: snap.annualInterestRate > 0
               ? snap.annualInterestRate
               : (existing?.annualInterestRate ?? 0.0),
-          rewardType: snap.detectedRewardType ??
+          rewardType:
+              snap.detectedRewardType ??
               existing?.rewardType ??
               RewardType.none,
           rewardRate: snap.detectedRewardRate ?? existing?.rewardRate ?? 0.0,
-          accumulatedRewards: snap.detectedRewardsBalance ??
+          accumulatedRewards:
+              snap.detectedRewardsBalance ??
               existing?.accumulatedRewards ??
               0.0,
           rewardTiers: existing?.rewardTiers ?? const [],
-          principalInvested: existing?.principalInvested ??
+          principalInvested:
+              existing?.principalInvested ??
               (snap.suggestedType.isInvestmentOrSavings
                   ? (newBal - snap.periodInterest).clamp(0.0, double.infinity)
                   : 0.0),
@@ -1745,8 +1786,9 @@ class FinanceProvider extends ChangeNotifier {
           result.detectedMovements.isNotEmpty &&
           firstSaved != null) {
         final targetIds = savedByKey.values.map((a) => a.id).toSet();
-        final existingForTargets =
-            _transactions.where((t) => targetIds.contains(t.accountId)).toList();
+        final existingForTargets = _transactions
+            .where((t) => targetIds.contains(t.accountId))
+            .toList();
 
         for (final m in result.detectedMovements) {
           final existingMatch = _findFuzzyDuplicate(
@@ -1770,12 +1812,14 @@ class FinanceProvider extends ChangeNotifier {
           }
 
           final lower = m.title.toLowerCase();
-          final isYield = lower.contains('interés neto pagado') ||
+          final isYield =
+              lower.contains('interés neto pagado') ||
               lower.contains('interes neto pagado') ||
               lower.contains('interés pagado') ||
               lower.contains('interes pagado') ||
               lower.contains('rendimiento diario estimado');
-          final targetId = (isYield ||
+          final targetId =
+              (isYield ||
                       lower.contains('rendimientos diarios') ||
                       lower.contains('cajita')) &&
                   savingsSaved != null
@@ -1822,8 +1866,7 @@ class FinanceProvider extends ChangeNotifier {
             isPaymentOrRefund: txType == TransactionType.income,
             notes: m.notes,
           );
-          final cat =
-              rawCat == 'Pago de Tarjeta' ? 'Transferencia' : rawCat;
+          final cat = rawCat == 'Pago de Tarjeta' ? 'Transferencia' : rawCat;
 
           final newTx = FinanceTransaction(
             id: _uuid.v4(),
@@ -1849,7 +1892,8 @@ class FinanceProvider extends ChangeNotifier {
                 (r) =>
                     r.kind == RecurringKind.subscription &&
                     r.name.toLowerCase() == subName.toLowerCase() &&
-                    (r.accountId == targetId || (r.monthlyAmount - m.amount).abs() < 5),
+                    (r.accountId == targetId ||
+                        (r.monthlyAmount - m.amount).abs() < 5),
               );
               if (!alreadyExists) {
                 final sub = RecurringItem(
@@ -1876,15 +1920,17 @@ class FinanceProvider extends ChangeNotifier {
                   r.kind == RecurringKind.fixedIncome &&
                   (r.monthlyAmount - m.amount).abs() < 100,
             );
-            final cleanSalName = m.title
-                .replaceFirst(RegExp(r'^De\s+', caseSensitive: false), '');
+            final cleanSalName = m.title.replaceFirst(
+              RegExp(r'^De\s+', caseSensitive: false),
+              '',
+            );
             if (!existsSal && !_isDismissedRecurring(cleanSalName)) {
               final salCtx = '${m.title} ${m.notes}'.toLowerCase();
               final inferredFreq = salCtx.contains('quin')
                   ? PaymentFrequency.biweekly
                   : (salCtx.contains('seman')
-                      ? PaymentFrequency.weekly
-                      : PaymentFrequency.monthly);
+                        ? PaymentFrequency.weekly
+                        : PaymentFrequency.monthly);
               await _db.upsertRecurringItem(
                 RecurringItem(
                   id: _uuid.v4(),
@@ -1922,8 +1968,9 @@ class FinanceProvider extends ChangeNotifier {
                 ));
     }
 
-    final existing =
-        targetAccountId != null ? accountById(targetAccountId) : null;
+    final existing = targetAccountId != null
+        ? accountById(targetAccountId)
+        : null;
 
     // Auto-attach preset cashback tiers & brand color for known MX cards
     List<CashbackTier> defaultTiers = existing?.rewardTiers ?? const [];
@@ -1949,7 +1996,8 @@ class FinanceProvider extends ChangeNotifier {
     }
 
     final bankLow = result.bankName.toLowerCase();
-    final isPersonalLoan = bankLow.contains('préstamo') ||
+    final isPersonalLoan =
+        bankLow.contains('préstamo') ||
         bankLow.contains('prestamo') ||
         bankLow.contains('kueski') ||
         bankLow.contains('baubap') ||
@@ -1959,17 +2007,20 @@ class FinanceProvider extends ChangeNotifier {
 
     final account = Account(
       id: existing?.id ?? _uuid.v4(),
-      name: existing?.name ??
+      name:
+          existing?.name ??
           (isPersonalLoan ? result.bankName : '${result.bankName} Crédito'),
       institution: existing?.institution.isNotEmpty == true
           ? existing!.institution
           : result.bankName,
-      type: existing?.type ??
+      type:
+          existing?.type ??
           (isPersonalLoan ? AccountType.loan : AccountType.creditCard),
       balance: updateCurrentBalance
           ? result.currentBalance
           : (existing?.balance ?? 0.0),
-      lastFourDigits: result.lastFourDigits ?? existing?.lastFourDigits ?? '0000',
+      lastFourDigits:
+          result.lastFourDigits ?? existing?.lastFourDigits ?? '0000',
       creditLimit: result.creditLimit > 0
           ? result.creditLimit
           : (existing?.creditLimit ?? 0),
@@ -1979,38 +2030,54 @@ class FinanceProvider extends ChangeNotifier {
       minimumPayment: updateCurrentBalance
           ? result.minimumPayment
           : (existing?.minimumPayment ?? 0.0),
-      annualInterestRate: result.annualInterestRate,
-      paymentDueDay: result.paymentDueDay,
+      annualInterestRate:
+          (existing != null && !result.annualInterestRateDetected)
+          ? existing.annualInterestRate
+          : result.annualInterestRate,
+      paymentDueDay: (existing != null && !result.paymentDueDayDetected)
+          ? existing.paymentDueDay
+          : result.paymentDueDay,
+      statementCutDay: existing?.statementCutDay ?? 0,
+      paymentFrequency:
+          existing?.paymentFrequency ?? LoanPaymentFrequency.monthly,
+      secondPaymentDueDay: existing?.secondPaymentDueDay ?? 0,
       rewardType: result.detectedCashback != null || defaultTiers.isNotEmpty
           ? RewardType.cashback
           : (existing?.rewardType ?? RewardType.none),
-      rewardRate: existing?.rewardRate ??
-          (result.detectedCashback != null ? 1.0 : 0),
+      rewardRate:
+          existing?.rewardRate ?? (result.detectedCashback != null ? 1.0 : 0),
       accumulatedRewards:
           result.detectedCashback ?? (existing?.accumulatedRewards ?? 0),
       rewardTiers: defaultTiers,
       principalInvested: existing?.principalInvested ?? 0,
       colorHex: defaultColor,
       createdAt: existing?.createdAt ?? DateTime.now(),
+      parentAccountId: existing?.parentAccountId,
+      cashbackCategoriesMonth: existing?.cashbackCategoriesMonth,
     );
 
     await _db.upsertAccount(account);
 
     // Deduplicate imported movements (exact + fuzzy against notification-captured rows)
     if (importMovements && result.detectedMovements.isNotEmpty) {
-      final accountTxs =
-          _transactions.where((t) => t.accountId == account.id).toList();
+      final accountTxs = _transactions
+          .where((t) => t.accountId == account.id)
+          .toList();
       final isDebitLike = !account.type.isDebt;
 
       for (final m in result.detectedMovements) {
-        final existingMatch =
-            _findFuzzyDuplicate(accountTxs, m.date, m.amount, m.title);
+        final existingMatch = _findFuzzyDuplicate(
+          accountTxs,
+          m.date,
+          m.amount,
+          m.title,
+        );
         if (existingMatch != null) {
           if (updateExistingMovements) {
             final fixedCat =
                 isDebitLike && existingMatch.category == 'Pago de Tarjeta'
-                    ? 'Transferencia'
-                    : existingMatch.category;
+                ? 'Transferencia'
+                : existingMatch.category;
             await _db.upsertTransaction(
               existingMatch.copyWith(date: m.date, category: fixedCat),
             );
@@ -2020,8 +2087,8 @@ class FinanceProvider extends ChangeNotifier {
 
         final txType = m.isPaymentOrRefund
             ? (isDebitLike
-                ? TransactionType.income
-                : TransactionType.creditPayment)
+                  ? TransactionType.income
+                  : TransactionType.creditPayment)
             : TransactionType.expense;
 
         final cat = MerchantCategorizer.categorize(
@@ -2085,7 +2152,8 @@ class FinanceProvider extends ChangeNotifier {
           .toSet();
 
       for (final plan in result.detectedInstallments) {
-        final key = '${plan.name.toLowerCase().trim()}|${plan.totalInstallments}';
+        final key =
+            '${plan.name.toLowerCase().trim()}|${plan.totalInstallments}';
         if (existingPlans.contains(key)) continue;
         existingPlans.add(key);
 
@@ -2168,11 +2236,42 @@ class FinanceProvider extends ChangeNotifier {
 
     _accounts = _applyAccountOrder(await _db.getAccounts());
     _transactions = await _db.getTransactions();
+    if (to.type == AccountType.loan || from.type == AccountType.loan) {
+      await _syncLoanRecurringItems();
+    }
     notifyListeners();
   }
 
   Future<void> clearAllData() async {
     await _db.clearAllData();
+    _prefs = const LocalPrefsData();
+    _savedChatSessions = [];
+    _activeSessionSummary = '';
+    _activeSessionLastAttachment = null;
+    _accountOrderIds = [];
+    _userName = 'Usuario Local';
+    _userAvatarPath = null;
+    try {
+      await LocalPrefsService.save(_prefs);
+    } catch (_) {}
+    try {
+      final dir = await getApplicationDocumentsDirectory();
+      for (final fileName in const [
+        'financify_prefs.json',
+        'cify_chat_history.json',
+        'user_profile.json',
+        'account_order.json',
+      ]) {
+        final f = File('${dir.path}/$fileName');
+        if (await f.exists()) {
+          await f.delete();
+        }
+      }
+      final mediaDir = Directory('${dir.path}/cify_media');
+      if (await mediaDir.exists()) {
+        await mediaDir.delete(recursive: true);
+      }
+    } catch (_) {}
     _accounts = _applyAccountOrder(await _db.getAccounts());
     _transactions = await _db.getTransactions();
     _recurringItems = await _db.getRecurringItems();
@@ -2192,6 +2291,9 @@ class FinanceProvider extends ChangeNotifier {
     await _applyBalanceDelta(tx.accountId, tx, isRevert: false);
     _accounts = _applyAccountOrder(await _db.getAccounts());
     _transactions = await _db.getTransactions();
+    if (accountById(tx.accountId)?.type == AccountType.loan) {
+      await _syncLoanRecurringItems();
+    }
     notifyListeners();
   }
 
@@ -2199,21 +2301,28 @@ class FinanceProvider extends ChangeNotifier {
     FinanceTransaction oldTx,
     FinanceTransaction updatedTx,
   ) async {
-    final affectsBalance = oldTx.accountId != updatedTx.accountId ||
+    final affectsBalanceOrRewards =
+        oldTx.accountId != updatedTx.accountId ||
         (oldTx.amount - updatedTx.amount).abs() > 0.001 ||
-        oldTx.type != updatedTx.type;
+        oldTx.type != updatedTx.type ||
+        oldTx.title != updatedTx.title ||
+        oldTx.category != updatedTx.category;
 
-    if (affectsBalance) {
+    if (affectsBalanceOrRewards) {
       await _applyBalanceDelta(oldTx.accountId, oldTx, isRevert: true);
       // Reload fresh balances before applying the updated delta so we never double-subtract
       _accounts = _applyAccountOrder(await _db.getAccounts());
     }
     await _db.upsertTransaction(updatedTx);
-    if (affectsBalance) {
+    if (affectsBalanceOrRewards) {
       await _applyBalanceDelta(updatedTx.accountId, updatedTx, isRevert: false);
     }
     _accounts = _applyAccountOrder(await _db.getAccounts());
     _transactions = await _db.getTransactions();
+    if (accountById(oldTx.accountId)?.type == AccountType.loan ||
+        accountById(updatedTx.accountId)?.type == AccountType.loan) {
+      await _syncLoanRecurringItems();
+    }
     notifyListeners();
   }
 
@@ -2222,6 +2331,9 @@ class FinanceProvider extends ChangeNotifier {
     await _applyBalanceDelta(tx.accountId, tx, isRevert: true);
     _accounts = _applyAccountOrder(await _db.getAccounts());
     _transactions = await _db.getTransactions();
+    if (accountById(tx.accountId)?.type == AccountType.loan) {
+      await _syncLoanRecurringItems();
+    }
     notifyListeners();
   }
 
@@ -2230,8 +2342,9 @@ class FinanceProvider extends ChangeNotifier {
     required double amount,
     String? sourceAccountId,
   }) async {
-    final sourceAcc =
-        sourceAccountId != null ? accountById(sourceAccountId) : null;
+    final sourceAcc = sourceAccountId != null
+        ? accountById(sourceAccountId)
+        : null;
     final tx = FinanceTransaction(
       id: _uuid.v4(),
       accountId: card.id,
@@ -2249,8 +2362,10 @@ class FinanceProvider extends ChangeNotifier {
 
     final updatedCard = card.copyWith(
       balance: card.balance - amount,
-      noInterestPayment:
-          (card.noInterestPayment - amount).clamp(0.0, double.infinity),
+      noInterestPayment: (card.noInterestPayment - amount).clamp(
+        0.0,
+        double.infinity,
+      ),
     );
     await _db.upsertAccount(updatedCard);
 
@@ -2276,6 +2391,9 @@ class FinanceProvider extends ChangeNotifier {
 
     _accounts = _applyAccountOrder(await _db.getAccounts());
     _transactions = await _db.getTransactions();
+    if (card.type == AccountType.loan) {
+      await _syncLoanRecurringItems();
+    }
     notifyListeners();
   }
 
@@ -2315,7 +2433,8 @@ class FinanceProvider extends ChangeNotifier {
     final alreadyExists = _transactions.any((existing) {
       if (existing.accountId != target.id) return false;
       if ((existing.amount - parsed.amount).abs() > 0.01) return false;
-      final sameDay = existing.date.year == receivedAt.year &&
+      final sameDay =
+          existing.date.year == receivedAt.year &&
           existing.date.month == receivedAt.month &&
           existing.date.day == receivedAt.day;
       if (!sameDay) return false;
@@ -2354,7 +2473,8 @@ class FinanceProvider extends ChangeNotifier {
     final alreadyExists = _transactions.any((existing) {
       if (existing.accountId != target.id) return false;
       if ((existing.amount - parsed.amount).abs() > 0.01) return false;
-      final sameDay = existing.date.year == eventTime.year &&
+      final sameDay =
+          existing.date.year == eventTime.year &&
           existing.date.month == eventTime.month &&
           existing.date.day == eventTime.day;
       if (!sameDay) return false;
@@ -2407,8 +2527,9 @@ class FinanceProvider extends ChangeNotifier {
     } else if (parsed.type == TransactionType.income &&
         SubscriptionDetector.looksLikeSalary(parsed.title, parsed.rawText)) {
       // Queue pending confirmation for notification-detected salary / payroll
-      final salName =
-          parsed.title.isNotEmpty ? parsed.title : 'Nómina / Salario';
+      final salName = parsed.title.isNotEmpty
+          ? parsed.title
+          : 'Nómina / Salario';
       final exists = _recurringItems.any(
         (r) =>
             r.kind == RecurringKind.fixedIncome &&
@@ -2453,10 +2574,10 @@ class FinanceProvider extends ChangeNotifier {
     final effectiveQuestion = trimmed.isNotEmpty
         ? trimmed
         : (documentPath != null
-            ? 'Analiza este documento/contrato y dime si me conviene según mis finanzas actuales.'
-            : (allImages.length > 1
-                ? 'Analiza estas ${allImages.length} imágenes y dime qué opinas según mis finanzas actuales.'
-                : 'Analiza esta imagen y dime qué opinas según mis finanzas actuales.'));
+              ? 'Analiza este documento/contrato y dime si me conviene según mis finanzas actuales.'
+              : (allImages.length > 1
+                    ? 'Analiza estas ${allImages.length} imágenes y dime qué opinas según mis finanzas actuales.'
+                    : 'Analiza esta imagen y dime qué opinas según mis finanzas actuales.'));
 
     // Persist local copies of attached images so thumbnails remain visible in chat history
     final persistedImages = <String>[];
@@ -2487,7 +2608,8 @@ class FinanceProvider extends ChangeNotifier {
 
     final prefixLines = <String>[
       for (final p in persistedImages) '[IMG:$p]',
-      if (documentPath != null && attachmentName != null) '[DOC:$attachmentName]',
+      if (documentPath != null && attachmentName != null)
+        '[DOC:$attachmentName]',
     ];
     final displayMsg = prefixLines.isNotEmpty
         ? '${prefixLines.join('\n')}\n$effectiveQuestion'
@@ -2570,10 +2692,16 @@ class FinanceProvider extends ChangeNotifier {
       for (final m in lastSix.take(lastSix.length - 1)) {
         final clean = m.text
             .split('\n')
-            .where((l) => !l.trim().startsWith('[IMG:') && !l.trim().startsWith('[DOC:'))
+            .where(
+              (l) =>
+                  !l.trim().startsWith('[IMG:') &&
+                  !l.trim().startsWith('[DOC:'),
+            )
             .join(' ')
             .trim();
-        final snippet = clean.length > 180 ? '${clean.substring(0, 180)}…' : clean;
+        final snippet = clean.length > 180
+            ? '${clean.substring(0, 180)}…'
+            : clean;
         ctxBuf.writeln('${m.isUser ? "Usuario" : "Cify"}: $snippet');
       }
     }
@@ -2586,7 +2714,8 @@ class FinanceProvider extends ChangeNotifier {
           .toList(),
       recurringItems: _recurringItems,
       imagePath: persistedImages.isNotEmpty ? persistedImages.first : null,
-      attachmentLabel: attachmentName ??
+      attachmentLabel:
+          attachmentName ??
           (persistedImages.isNotEmpty
               ? '${persistedImages.length} imagen(es)'
               : null),
@@ -2650,7 +2779,8 @@ class FinanceProvider extends ChangeNotifier {
     // (DiDi Préstamos, Kueski, etc.) and asks to add/include/register it, create it automatically!
     if (attachmentText != null && attachmentText.trim().isNotEmpty) {
       final parsedLoan = StatementAnalyzer.analyzeText(attachmentText);
-      final isLoanAttachment = parsedLoan.detectedInstallments.isNotEmpty &&
+      final isLoanAttachment =
+          parsedLoan.detectedInstallments.isNotEmpty &&
           (parsedLoan.bankName.toLowerCase().contains('préstamo') ||
               parsedLoan.bankName.toLowerCase().contains('prestamo') ||
               parsedLoan.bankName.toLowerCase().contains('kueski') ||
@@ -2674,24 +2804,40 @@ class FinanceProvider extends ChangeNotifier {
         Account? existingLoan;
         for (final a in _accounts) {
           if (a.type == AccountType.loan &&
-              a.name.toLowerCase().contains(parsedLoan.bankName.toLowerCase())) {
+              a.name.toLowerCase().contains(
+                parsedLoan.bankName.toLowerCase(),
+              )) {
             existingLoan = a;
             break;
           }
         }
+        final loanFreq = isBiweekly
+            ? LoanPaymentFrequency.biweekly
+            : (isWeekly
+                  ? LoanPaymentFrequency.weekly
+                  : LoanPaymentFrequency.monthly);
         final loanAcc = Account(
           id: existingLoan?.id ?? _uuid.v4(),
           name: existingLoan?.name ?? parsedLoan.bankName,
           institution: parsedLoan.bankName,
           type: AccountType.loan,
           balance: parsedLoan.currentBalance,
-          lastFourDigits: '0000',
+          lastFourDigits: existingLoan?.lastFourDigits ?? '0000',
           creditLimit: parsedLoan.creditLimit,
-          noInterestPayment: parsedLoan.currentBalance,
+          noInterestPayment: 0,
           minimumPayment: parsedLoan.minimumPayment,
           annualInterestRate: parsedLoan.annualInterestRate,
-          paymentDueDay: parsedLoan.paymentDueDay,
-          colorHex: 0xFFF59E0B,
+          paymentDueDay:
+              existingLoan != null && !parsedLoan.paymentDueDayDetected
+              ? existingLoan.paymentDueDay
+              : parsedLoan.paymentDueDay,
+          paymentFrequency: loanFreq,
+          secondPaymentDueDay: isBiweekly
+              ? (existingLoan?.secondPaymentDueDay ?? 0) > 0
+                    ? existingLoan!.secondPaymentDueDay
+                    : 30
+              : 0,
+          colorHex: existingLoan?.colorHex ?? 0xFFF59E0B,
           createdAt: existingLoan?.createdAt ?? DateTime.now(),
         );
         await _db.upsertAccount(loanAcc);
@@ -2734,10 +2880,10 @@ class FinanceProvider extends ChangeNotifier {
 
     final isExpenseIntent = RegExp(
       r'\b(compr[eé]|gast[eé]|pagu[eé]|registra\w*\s+(?:un\s+)?(?:gasto|egreso|compra|pago|esto|ticket)|agrega\w*\s+(?:un\s+)?(?:gasto|egreso|compra|esto|ticket)|anota\w*\s+(?:un\s+)?(?:gasto|egreso|compra|esto)|met[eé]\s+(?:un\s+)?(?:gasto|egreso|esto))\b',
-    ).hasMatch(lower);
+    ).hasMatch(normLower);
     final isIncomeIntent = RegExp(
       r'\b(me\s+depositaron|recib[ií]|cobr[eé]|registra\w*\s+(?:un\s+)?(?:ingreso|dep[oó]sito|n[oó]mina|salario)|agrega\w*\s+(?:un\s+)?(?:ingreso|dep[oó]sito))\b',
-    ).hasMatch(lower);
+    ).hasMatch(normLower);
 
     if (!isExpenseIntent && !isIncomeIntent) return null;
     // Don't hijack hypothetical questions ("si te paso...", "¿puedes registrar...?")
@@ -2751,7 +2897,7 @@ class FinanceProvider extends ChangeNotifier {
     // 1. Extract amount from message first, else from receipt photo OCR
     double? amount;
     final msgAmt = RegExp(
-      r'(?:\$\s*|de\s+\$?\s*|por\s+\$?\s*)([0-9]{1,3}(?:,[0-9]{3})*(?:\.[0-9]{1,2})?|[0-9]+(?:\.[0-9]{1,2})?)',
+      r'(?:\$\s*|de\s+\$?\s*|por\s+\$?\s*)([0-9]{1,3}(?:,[0-9]{3})+(?:\.[0-9]{1,2})?|[0-9]+(?:\.[0-9]{1,2})?)',
       caseSensitive: false,
     ).firstMatch(question);
     if (msgAmt != null) {
@@ -2768,11 +2914,17 @@ class FinanceProvider extends ChangeNotifier {
         amount = double.tryParse(totalMatch.group(1)!.replaceAll(',', ''));
       } else {
         // Fallback: largest currency figure on the ticket
-        final allAmts = RegExp(r'\$\s*([0-9]{1,3}(?:,[0-9]{3})*\.[0-9]{2}|[0-9]+\.[0-9]{2})')
-            .allMatches(attachmentText)
-            .map((m) => double.tryParse(m.group(1)!.replaceAll(',', '')) ?? 0.0)
-            .where((v) => v > 0)
-            .toList();
+        final allAmts =
+            RegExp(
+                  r'\$\s*([0-9]{1,3}(?:,[0-9]{3})*\.[0-9]{2}|[0-9]+\.[0-9]{2})',
+                )
+                .allMatches(attachmentText)
+                .map(
+                  (m) =>
+                      double.tryParse(m.group(1)!.replaceAll(',', '')) ?? 0.0,
+                )
+                .where((v) => v > 0)
+                .toList();
         if (allAmts.isNotEmpty) {
           allAmts.sort();
           amount = allAmts.last;
@@ -2804,7 +2956,9 @@ class FinanceProvider extends ChangeNotifier {
     targetAccount ??= _accounts.first;
 
     // 3. Extract merchant / concept
-    String title = isIncomeIntent ? 'Ingreso registrado con Cify' : 'Compra registrada con Cify';
+    String title = isIncomeIntent
+        ? 'Ingreso registrado con Cify'
+        : 'Compra registrada con Cify';
     final enMatch = RegExp(
       r'(?:\ben\s+|\bde\s+)([a-zA-ZáéíóúñÁÉÍÓÚÑ0-9\s]{2,35}?)(?:\s+(?:con|en\s+mi|por|\$|\d)|$)',
       caseSensitive: false,
@@ -2812,7 +2966,9 @@ class FinanceProvider extends ChangeNotifier {
     if (enMatch != null) {
       final cand = enMatch.group(1)!.trim();
       if (cand.length >= 2 &&
-          !cand.toLowerCase().contains(targetAccount.institution.toLowerCase())) {
+          !cand.toLowerCase().contains(
+            targetAccount.institution.toLowerCase(),
+          )) {
         title = cand[0].toUpperCase() + cand.substring(1);
       }
     } else if (attachmentText != null && attachmentText.trim().isNotEmpty) {
@@ -2826,7 +2982,9 @@ class FinanceProvider extends ChangeNotifier {
       title = firstGood.length > 36 ? firstGood.substring(0, 36) : firstGood;
     }
 
-    final txType = isIncomeIntent ? TransactionType.income : TransactionType.expense;
+    final txType = isIncomeIntent
+        ? TransactionType.income
+        : TransactionType.expense;
     final category = MerchantCategorizer.categorize(
       title,
       isPaymentOrRefund: isIncomeIntent,
@@ -2865,13 +3023,17 @@ class FinanceProvider extends ChangeNotifier {
       if (lower.endsWith('.pdf')) {
         final bytes = await file.readAsBytes();
         final doc = PdfDocument(inputBytes: bytes);
-        final extractor = PdfTextExtractor(doc);
-        final maxPages = doc.pages.count < 12 ? doc.pages.count : 12;
-        raw = extractor.extractText(
-          startPageIndex: 0,
-          endPageIndex: maxPages - 1,
-        );
-        doc.dispose();
+        try {
+          if (doc.pages.count == 0) return null;
+          final extractor = PdfTextExtractor(doc);
+          final maxPages = doc.pages.count < 12 ? doc.pages.count : 12;
+          raw = extractor.extractText(
+            startPageIndex: 0,
+            endPageIndex: maxPages - 1,
+          );
+        } finally {
+          doc.dispose();
+        }
       } else {
         raw = utf8.decode(await file.readAsBytes(), allowMalformed: true);
       }
@@ -2896,11 +3058,12 @@ class FinanceProvider extends ChangeNotifier {
       if (await file.exists()) {
         final decoded = jsonDecode(await file.readAsString());
         if (decoded is List) {
-          _savedChatSessions = decoded
-              .whereType<Map<String, dynamic>>()
-              .map(SavedChatSession.fromMap)
-              .toList()
-            ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+          _savedChatSessions =
+              decoded
+                  .whereType<Map<String, dynamic>>()
+                  .map(SavedChatSession.fromMap)
+                  .toList()
+                ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
         }
       }
     } catch (_) {}
@@ -3021,9 +3184,9 @@ class FinanceProvider extends ChangeNotifier {
   }
 
   int get totalChatStorageBytes => _savedChatSessions.fold<int>(
-        0,
-        (sum, s) => sum + estimateChatSessionBytes(s),
-      );
+    0,
+    (sum, s) => sum + estimateChatSessionBytes(s),
+  );
 
   // ---- Local Preferences, Privacy Mode, Budgets, Savings Goals, Zenfi/Buró ----
 
@@ -3118,11 +3281,42 @@ class FinanceProvider extends ChangeNotifier {
   double get upcoming7DaysDueAmount {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
-    final limit = today.add(const Duration(days: 7));
+    final limit = today.add(const Duration(days: 6));
     double total = 0.0;
+
+    final coveredLoanAccountIds = activeCredits
+        .where(
+          (c) =>
+              c.isActive &&
+              c.accountId != null &&
+              accountById(c.accountId!)?.type == AccountType.loan,
+        )
+        .map((c) => c.accountId!)
+        .toSet();
+
+    final cardsWithNoInterestPayment = _accounts
+        .where(
+          (a) =>
+              a.type == AccountType.creditCard &&
+              a.balance > 0 &&
+              a.noInterestPayment > 0,
+        )
+        .map((a) => a.id)
+        .toSet();
 
     for (final item in [...subscriptions, ...activeCredits]) {
       if (!item.isActive) continue;
+      if (item.kind == RecurringKind.activeCredit && item.accountId != null) {
+        if (cardsWithNoInterestPayment.contains(item.accountId)) {
+          continue;
+        }
+        final linkedAcc = accountById(item.accountId!);
+        if (linkedAcc != null &&
+            linkedAcc.type == AccountType.loan &&
+            linkedAcc.balance <= 0.01) {
+          continue;
+        }
+      }
       final nextDate = item.nextPaymentDate(today);
       if (!nextDate.isAfter(limit)) {
         total += item.monthlyAmount;
@@ -3130,9 +3324,15 @@ class FinanceProvider extends ChangeNotifier {
     }
     for (final acc in _accounts) {
       if (!acc.type.isDebt || acc.balance <= 0) continue;
-      final installmentAmt = acc.noInterestPayment > 0
-          ? acc.noInterestPayment
-          : acc.recommendedPayment;
+      if (acc.type == AccountType.loan &&
+          coveredLoanAccountIds.contains(acc.id)) {
+        continue;
+      }
+      final installmentAmt = acc.type == AccountType.loan
+          ? acc.recommendedPayment
+          : (acc.noInterestPayment > 0
+                ? acc.noInterestPayment
+                : acc.recommendedPayment);
       var cursor = today;
       var safety = 0;
       while (safety < 3) {
@@ -3159,12 +3359,18 @@ class FinanceProvider extends ChangeNotifier {
 
     DateTime nextOccurrence(int day, int daysBefore) {
       final maxDay = DateTime(today.year, today.month + 1, 0).day;
-      var target = DateTime(today.year, today.month, day.clamp(1, maxDay))
-          .subtract(Duration(days: daysBefore));
+      var target = DateTime(
+        today.year,
+        today.month,
+        day.clamp(1, maxDay),
+      ).subtract(Duration(days: daysBefore));
       if (target.isBefore(today)) {
         final nextMax = DateTime(today.year, today.month + 2, 0).day;
-        target = DateTime(today.year, today.month + 1, day.clamp(1, nextMax))
-            .subtract(Duration(days: daysBefore));
+        target = DateTime(
+          today.year,
+          today.month + 1,
+          day.clamp(1, nextMax),
+        ).subtract(Duration(days: daysBefore));
       }
       return target;
     }
@@ -3186,8 +3392,7 @@ class FinanceProvider extends ChangeNotifier {
           list.add(
             ScheduledAlertItem(
               title: 'Categorías de cashback: ${acc.name}',
-              subtitle:
-                  'Recordatorio el día 1 de cada mes para elegir tus categorías/comercios del mes',
+              subtitle: 'Recordatorio el día 1 de cada mes para elegir tus categorías/comercios del mes',
               category: 'Cashback',
               triggerDate: nextOccurrence(1, 0),
               enabled: np.cashbackReminderEnabled,
@@ -3232,8 +3437,9 @@ class FinanceProvider extends ChangeNotifier {
           subtitle:
               '\$${sub.monthlyAmount.toStringAsFixed(2)}${sub.frequency.shortSuffix} • ${np.subscriptionDaysBefore} día(s) antes',
           category: 'Suscripción',
-          triggerDate:
-              nextDue.subtract(Duration(days: np.subscriptionDaysBefore)),
+          triggerDate: nextDue.subtract(
+            Duration(days: np.subscriptionDaysBefore),
+          ),
           enabled: np.subscriptionsEnabled,
           recurringId: sub.id,
         ),
@@ -3273,6 +3479,7 @@ class FinanceProvider extends ChangeNotifier {
     _transactions = await _db.getTransactions();
     _recurringItems = await _db.getRecurringItems();
     await cleanAndRecalibrateHistory(notify: false);
+    await _syncLoanRecurringItems();
     notifyListeners();
   }
 
@@ -3296,31 +3503,7 @@ class FinanceProvider extends ChangeNotifier {
     if (acc == null) return;
 
     final sign = isRevert ? -1.0 : 1.0;
-    double delta = 0.0;
-
-    if (acc.type.isDebt) {
-      switch (tx.type) {
-        case TransactionType.expense:
-          delta = tx.amount * sign;
-        case TransactionType.creditPayment:
-        case TransactionType.income:
-        case TransactionType.interestYield:
-          delta = -tx.amount * sign;
-        case TransactionType.transfer:
-          delta = 0.0;
-      }
-    } else {
-      switch (tx.type) {
-        case TransactionType.income:
-        case TransactionType.interestYield:
-          delta = tx.amount * sign;
-        case TransactionType.expense:
-        case TransactionType.creditPayment:
-          delta = -tx.amount * sign;
-        case TransactionType.transfer:
-          delta = 0.0;
-      }
-    }
+    final delta = signedBalanceDeltaFor(acc, tx) * sign;
 
     var newRewards = acc.accumulatedRewards;
     if ((acc.type == AccountType.creditCard || acc.type == AccountType.debit) &&
@@ -3334,8 +3517,10 @@ class FinanceProvider extends ChangeNotifier {
         final rewardDelta = acc.rewardType == RewardType.cashback
             ? (tx.amount * (effectiveRate / 100.0)) * sign
             : ((tx.amount / 100.0) * effectiveRate) * sign;
-        newRewards =
-            (acc.accumulatedRewards + rewardDelta).clamp(0.0, double.infinity);
+        newRewards = (acc.accumulatedRewards + rewardDelta).clamp(
+          0.0,
+          double.infinity,
+        );
       }
     }
 
@@ -3350,18 +3535,19 @@ class FinanceProvider extends ChangeNotifier {
 
   /// Matches an incoming movement against existing transactions on the same account
   /// (exact accent-insensitive match OR same amount within ±1 day sharing a significant word,
-  /// e.g. "Metrobus" vs "Metrobús" or "A Javier Barrios" vs "Javier Barrios").
+  /// e.g. "Metrobus" vs "Metrobús" or "A Carlos Torres" vs "Carlos Torres").
   static FinanceTransaction? _findFuzzyDuplicate(
     List<FinanceTransaction> existing,
     DateTime date,
     double amount,
     String title,
   ) {
-    String norm(String s) => normalizeText(s)
-        .replaceFirst(RegExp(r'^(?:a|de|para)\s+'), '')
-        .replaceAll(RegExp(r'[^a-z0-9\s]'), ' ')
-        .replaceAll(RegExp(r'\s+'), ' ')
-        .trim();
+    String norm(String s) =>
+        normalizeText(s)
+            .replaceFirst(RegExp(r'^(?:a|de|para)\s+'), '')
+            .replaceAll(RegExp(r'[^a-z0-9\s]'), ' ')
+            .replaceAll(RegExp(r'\s+'), ' ')
+            .trim();
 
     final targetNorm = norm(title);
     final targetWords = targetNorm
@@ -3371,20 +3557,24 @@ class FinanceProvider extends ChangeNotifier {
 
     for (final t in existing) {
       if ((t.amount - amount).abs() > 0.01) continue;
-      final dayDiff = (DateTime(t.date.year, t.date.month, t.date.day)
-              .difference(DateTime(date.year, date.month, date.day))
-              .inDays)
-          .abs();
+      final dayDiff = (DateTime(
+        t.date.year,
+        t.date.month,
+        t.date.day,
+      ).difference(DateTime(date.year, date.month, date.day)).inDays).abs();
       if (dayDiff > 1) continue;
 
       final existingNorm = norm(t.title);
       if (existingNorm == targetNorm) return t;
-      if (existingNorm.contains(targetNorm) || targetNorm.contains(existingNorm)) {
+      if (existingNorm.contains(targetNorm) ||
+          targetNorm.contains(existingNorm)) {
         return t;
       }
       if (targetWords.isNotEmpty) {
-        final existingWords =
-            existingNorm.split(' ').where((w) => w.length >= 4).toSet();
+        final existingWords = existingNorm
+            .split(' ')
+            .where((w) => w.length >= 4)
+            .toSet();
         if (targetWords.intersection(existingWords).isNotEmpty) {
           return t;
         }

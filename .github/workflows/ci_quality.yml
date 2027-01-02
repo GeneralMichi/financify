@@ -1,0 +1,77 @@
+name: CI Quality, Coverage & Privacy
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    name: Format, Analyze, Tests & Privacy
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Check Dart formatting
+        run: dart format --output=none --set-exit-if-changed lib test
+
+      - name: Run strict static analysis
+        run: flutter analyze --fatal-infos
+
+      - name: Run unit & widget tests with coverage
+        run: flutter test --coverage
+
+      - name: Publish coverage summary
+        if: always() && hashFiles('coverage/lcov.info') != ''
+        run: |
+          python3 - <<'EOF'
+          lf = lh = 0
+          with open('coverage/lcov.info', encoding='utf-8') as f:
+              for line in f:
+                  if line.startswith('LF:'):
+                      lf += int(line[3:].strip())
+                  elif line.startswith('LH:'):
+                      lh += int(line[3:].strip())
+          pct = (lh / lf * 100.0) if lf else 0.0
+          summary = f"### Test Coverage\n- **Lines covered:** {lh} / {lf} (**{pct:.1f}%**)\n"
+          print(summary)
+          with open(
+              __import__('os').environ['GITHUB_STEP_SUMMARY'],
+              'a',
+              encoding='utf-8',
+          ) as out:
+              out.write(summary)
+          EOF
+
+      - name: Privacy & secrets guard
+        run: |
+          set -euo pipefail
+          # 1. Ensure no secret/keystore/local-db files are tracked in git
+          BAD_FILES=$(git ls-files | grep -iE '\.(jks|keystore|db|sqlite)$|key\.properties$|(^\.|/)\.env(\.|$)|google-services\.json$' || true)
+          if [ -n "$BAD_FILES" ]; then
+            echo "::error::Sensitive files tracked in repository:"
+            echo "$BAD_FILES"
+            exit 1
+          fi
+          # 2. Ensure no private keys or API secrets are committed in source
+          if git grep -nE 'BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY|AIza[0-9A-Za-z_-]{35}|ghp_[0-9A-Za-z]{36}' -- lib test android ios; then
+            echo "::error::Potential secret detected in source code."
+            exit 1
+          fi
+          echo "Privacy & secrets check passed."

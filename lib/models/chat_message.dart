@@ -14,20 +14,20 @@ class ChatMessage {
   });
 
   Map<String, dynamic> toMap() => {
-        'id': id,
-        'is_user': isUser ? 1 : 0,
-        'text': text,
-        'engine_tag': engineTag,
-        'timestamp': timestamp.toIso8601String(),
-      };
+    'id': id,
+    'is_user': isUser ? 1 : 0,
+    'text': text,
+    'engine_tag': engineTag,
+    'timestamp': timestamp.toIso8601String(),
+  };
 
   factory ChatMessage.fromMap(Map<String, dynamic> map) => ChatMessage(
-        id: map['id'] as String,
-        isUser: (map['is_user'] as int) == 1,
-        text: map['text'] as String,
-        engineTag: (map['engine_tag'] as String?) ?? 'Motor Financiero Local',
-        timestamp: DateTime.parse(map['timestamp'] as String),
-      );
+    id: map['id'] as String,
+    isUser: (map['is_user'] as int) == 1,
+    text: map['text'] as String,
+    engineTag: (map['engine_tag'] as String?) ?? 'Motor Financiero Local',
+    timestamp: DateTime.parse(map['timestamp'] as String),
+  );
 }
 
 class SavedChatSession {
@@ -53,31 +53,31 @@ class SavedChatSession {
     List<ChatMessage>? messages,
     String? summaryFacts,
     String? lastAttachmentText,
-  }) =>
-      SavedChatSession(
-        id: id,
-        title: title ?? this.title,
-        updatedAt: updatedAt ?? this.updatedAt,
-        messages: messages ?? this.messages,
-        summaryFacts: summaryFacts ?? this.summaryFacts,
-        lastAttachmentText: lastAttachmentText ?? this.lastAttachmentText,
-      );
+  }) => SavedChatSession(
+    id: id,
+    title: title ?? this.title,
+    updatedAt: updatedAt ?? this.updatedAt,
+    messages: messages ?? this.messages,
+    summaryFacts: summaryFacts ?? this.summaryFacts,
+    lastAttachmentText: lastAttachmentText ?? this.lastAttachmentText,
+  );
 
   Map<String, dynamic> toMap() => {
-        'id': id,
-        'title': title,
-        'updatedAt': updatedAt.toIso8601String(),
-        'messages': messages.map((m) => m.toMap()).toList(),
-        'summaryFacts': summaryFacts,
-        'lastAttachmentText': lastAttachmentText,
-      };
+    'id': id,
+    'title': title,
+    'updatedAt': updatedAt.toIso8601String(),
+    'messages': messages.map((m) => m.toMap()).toList(),
+    'summaryFacts': summaryFacts,
+    'lastAttachmentText': lastAttachmentText,
+  };
 
   factory SavedChatSession.fromMap(Map<String, dynamic> map) {
     final rawMsgs = (map['messages'] as List<dynamic>? ?? const []);
     return SavedChatSession(
       id: (map['id'] as String?) ?? '',
       title: (map['title'] as String?) ?? 'Conversación con Cify',
-      updatedAt: DateTime.tryParse((map['updatedAt'] as String?) ?? '') ??
+      updatedAt:
+          DateTime.tryParse((map['updatedAt'] as String?) ?? '') ??
           DateTime.now(),
       messages: rawMsgs
           .whereType<Map<String, dynamic>>()

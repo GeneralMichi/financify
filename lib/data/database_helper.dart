@@ -27,6 +27,11 @@ class DatabaseHelper {
     _database = db;
   }
 
+  /// Clears the cached database reference for clean test teardown.
+  void resetTestDatabase() {
+    _database = null;
+  }
+
   Future<Database> get database async {
     if (_database != null) return _database!;
     _database = await _initDb();
@@ -39,6 +44,9 @@ class DatabaseHelper {
     return openDatabase(
       path,
       version: 7,
+      onConfigure: (db) async {
+        await db.execute('PRAGMA foreign_keys = ON');
+      },
       onCreate: onCreateDb,
       onUpgrade: (db, oldVersion, newVersion) async {
         if (oldVersion < 3) {
@@ -221,17 +229,39 @@ class DatabaseHelper {
 
   Future<void> upsertAccount(Account account) async {
     final db = await database;
-    await db.insert(
+    final map = account.toMap();
+    final updated = await db.update(
       'accounts',
-      account.toMap(),
-      conflictAlgorithm: ConflictAlgorithm.replace,
+      map,
+      where: 'id = ?',
+      whereArgs: [account.id],
     );
+    if (updated == 0) {
+      await db.insert('accounts', map);
+    }
   }
 
   Future<void> deleteAccount(String id) async {
     final db = await database;
-    await db.delete('transactions', where: 'account_id = ?', whereArgs: [id]);
-    await db.delete('accounts', where: 'id = ?', whereArgs: [id]);
+    await db.transaction((txn) async {
+      await txn.delete(
+        'transactions',
+        where: 'account_id = ?',
+        whereArgs: [id],
+      );
+      await txn.delete(
+        'recurring_items',
+        where: 'account_id = ?',
+        whereArgs: [id],
+      );
+      await txn.update(
+        'accounts',
+        {'parent_account_id': null},
+        where: 'parent_account_id = ?',
+        whereArgs: [id],
+      );
+      await txn.delete('accounts', where: 'id = ?', whereArgs: [id]);
+    });
   }
 
   // Transactions CRUD
@@ -315,7 +345,11 @@ class DatabaseHelper {
     final db = await database;
     await db.transaction((txn) async {
       for (final id in legacySampleAccountIds) {
-        await txn.delete('transactions', where: 'account_id = ?', whereArgs: [id]);
+        await txn.delete(
+          'transactions',
+          where: 'account_id = ?',
+          whereArgs: [id],
+        );
         await txn.delete('accounts', where: 'id = ?', whereArgs: [id]);
       }
     });
@@ -338,27 +372,71 @@ class DatabaseHelper {
   }
 
   Future<void> importBackupJson(String jsonString) async {
-    final decoded = jsonDecode(jsonString) as Map<String, dynamic>;
-    final rawAccounts = (decoded['accounts'] as List<dynamic>?) ?? [];
+    final decoded = jsonDecode(jsonString);
+    if (decoded is! Map<String, dynamic> ||
+        decoded['app'] != 'Financify' ||
+        decoded['accounts'] is! List) {
+      throw const FormatException(
+        'Respaldo de Financify inválido: formato no reconocido.',
+      );
+    }
+    if (decoded['transactions'] != null && decoded['transactions'] is! List) {
+      throw const FormatException(
+        'Respaldo de Financify inválido: lista de movimientos corrupta.',
+      );
+    }
+    if (decoded['recurring_items'] != null &&
+        decoded['recurring_items'] is! List) {
+      throw const FormatException(
+        'Respaldo de Financify inválido: lista de recurrentes corrupta.',
+      );
+    }
+
+    final rawAccounts = decoded['accounts'] as List<dynamic>;
     final rawTransactions = (decoded['transactions'] as List<dynamic>?) ?? [];
     final rawRecurring = (decoded['recurring_items'] as List<dynamic>?) ?? [];
+
+    final parsedAccounts = rawAccounts
+        .map((a) => Account.fromMap(Map<String, dynamic>.from(a as Map)))
+        .toList();
+    final parsedTransactions = rawTransactions
+        .map(
+          (t) =>
+              FinanceTransaction.fromMap(Map<String, dynamic>.from(t as Map)),
+        )
+        .toList();
+    final parsedRecurring = rawRecurring
+        .map((r) => RecurringItem.fromMap(Map<String, dynamic>.from(r as Map)))
+        .toList();
+
+    final validAccountIds = parsedAccounts.map((a) => a.id).toSet();
 
     final db = await database;
     await db.transaction((txn) async {
       await txn.delete('transactions');
       await txn.delete('accounts');
       await txn.delete('recurring_items');
-      for (final a in rawAccounts) {
-        final acc = Account.fromMap(Map<String, dynamic>.from(a as Map));
-        await txn.insert('accounts', acc.toMap());
+      for (final acc in parsedAccounts) {
+        await txn.insert(
+          'accounts',
+          acc.toMap(),
+          conflictAlgorithm: ConflictAlgorithm.replace,
+        );
       }
-      for (final t in rawTransactions) {
-        final tx = FinanceTransaction.fromMap(Map<String, dynamic>.from(t as Map));
-        await txn.insert('transactions', tx.toMap());
+      for (final tx in parsedTransactions) {
+        if (!validAccountIds.contains(tx.accountId)) continue;
+        await txn.insert(
+          'transactions',
+          tx.toMap(),
+          conflictAlgorithm: ConflictAlgorithm.replace,
+        );
       }
-      for (final r in rawRecurring) {
-        final item = RecurringItem.fromMap(Map<String, dynamic>.from(r as Map));
-        await txn.insert('recurring_items', item.toMap());
+      for (final item in parsedRecurring) {
+        await txn.insert(
+          'recurring_items',
+          item.toMap(),
+          conflictAlgorithm: ConflictAlgorithm.replace,
+        );
       }
     });
   }
@@ -370,7 +448,9 @@ class DatabaseHelper {
     var txs = await getTransactions();
     if (month != null) {
       txs = txs
-          .where((t) => t.date.year == month.year && t.date.month == month.month)
+          .where(
+            (t) => t.date.year == month.year && t.date.month == month.month,
+          )
           .toList();
     }
     final buffer = StringBuffer()

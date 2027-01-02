@@ -35,9 +35,9 @@ jobs:
         run: flutter pub get
 
       - name: Run static analysis
-        run: flutter analyze
+        run: flutter analyze --fatal-infos
 
-      - name: Run unit tests
+      - name: Run unit & widget tests
         run: flutter test
 
       - name: Build Android Release APK (Full Version)
@@ -53,6 +53,11 @@ jobs:
           fi
           flutter build apk --release --build-number=${{ github.run_number }}
           cp build/app/outputs/flutter-apk/app-release.apk financify.apk
+          APK_BYTES=$(stat -c%s financify.apk)
+          APK_MB=$(awk "BEGIN {printf \"%.2f\", $APK_BYTES / 1048576}")
+          echo "### Release APK" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **File:** \`financify.apk\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **Size:** ${APK_MB} MB (${APK_BYTES} bytes)" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v5

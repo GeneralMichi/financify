@@ -27,10 +27,9 @@ class RevolutPlanSpec {
     required this.creditPointsPer100Mxn,
   });
 
-  double rateForAccountType(AccountType type) =>
-      type == AccountType.creditCard
-          ? creditPointsPer100Mxn
-          : debitPointsPer100Mxn;
+  double rateForAccountType(AccountType type) => type == AccountType.creditCard
+      ? creditPointsPer100Mxn
+      : debitPointsPer100Mxn;
 }
 
 class BankSubscriptionPlan {
@@ -78,12 +77,35 @@ class CashbackCategoryCatalog {
     CashbackCategorySpec(
       label: 'Alimentos / Restaurantes',
       group: 'Diarias',
-      keywords: ['alimentos', 'restaurantes', 'comida', 'starbucks', 'vips', 'mcdonalds', 'uber eats', 'didi food', 'rappi', 'cafe', 'tacos'],
+      keywords: [
+        'alimentos',
+        'restaurantes',
+        'comida',
+        'starbucks',
+        'vips',
+        'mcdonalds',
+        'uber eats',
+        'didi food',
+        'rappi',
+        'cafe',
+        'tacos',
+      ],
     ),
     CashbackCategorySpec(
       label: 'Supermercados',
       group: 'Diarias',
-      keywords: ['supermercado', 'supermercados', 'walmart', 'soriana', 'chedraui', 'heb', 'la comer', 'bodega aurrera', 'city market', 'oxxo'],
+      keywords: [
+        'supermercado',
+        'supermercados',
+        'walmart',
+        'soriana',
+        'chedraui',
+        'heb',
+        'la comer',
+        'bodega aurrera',
+        'city market',
+        'oxxo',
+      ],
     ),
     CashbackCategorySpec(
       label: 'Clubes de mayoreo',
@@ -93,37 +115,89 @@ class CashbackCategoryCatalog {
     CashbackCategorySpec(
       label: 'Gasolina',
       group: 'Diarias',
-      keywords: ['gasolina', 'gasolineras', 'pemex', 'shell', 'mobil', 'bp', 'oxxo gas'],
+      keywords: [
+        'gasolina',
+        'gasolineras',
+        'pemex',
+        'shell',
+        'mobil',
+        'bp',
+        'oxxo gas',
+      ],
     ),
     CashbackCategorySpec(
       label: 'Farmacias',
       group: 'Diarias',
-      keywords: ['farmacia', 'farmacias', 'similares', 'benavides', 'guadalajara', 'san pablo', 'del ahorro'],
+      keywords: [
+        'farmacia',
+        'farmacias',
+        'similares',
+        'benavides',
+        'guadalajara',
+        'san pablo',
+        'del ahorro',
+      ],
     ),
     CashbackCategorySpec(
       label: 'Salud / Hospitales',
       group: 'Diarias',
-      keywords: ['salud', 'hospital', 'doctor', 'clinica', 'laboratorio', 'dentista'],
+      keywords: [
+        'salud',
+        'hospital',
+        'doctor',
+        'clinica',
+        'laboratorio',
+        'dentista',
+      ],
     ),
     CashbackCategorySpec(
       label: 'Transporte',
       group: 'Movilidad y Viajes',
-      keywords: ['transporte', 'uber', 'didi', 'cabify', 'metro', 'metrobus', 'ecobici'],
+      keywords: [
+        'transporte',
+        'uber',
+        'didi',
+        'cabify',
+        'metro',
+        'metrobus',
+        'ecobici',
+      ],
     ),
     CashbackCategorySpec(
       label: 'Autobuses foráneos',
       group: 'Movilidad y Viajes',
-      keywords: ['autobuses foraneos', 'ado', 'etn', 'primera plus', 'estrella blanca', 'futura', 'omnibus'],
+      keywords: [
+        'autobuses foraneos',
+        'ado',
+        'etn',
+        'primera plus',
+        'estrella blanca',
+        'futura',
+        'omnibus',
+      ],
     ),
     CashbackCategorySpec(
       label: 'Aerolíneas',
       group: 'Movilidad y Viajes',
-      keywords: ['aerolineas', 'volaris', 'viva aerobus', 'aeromexico', 'vuelos'],
+      keywords: [
+        'aerolineas',
+        'volaris',
+        'viva aerobus',
+        'aeromexico',
+        'vuelos',
+      ],
     ),
     CashbackCategorySpec(
       label: 'Hoteles / Viajes',
       group: 'Movilidad y Viajes',
-      keywords: ['hoteles', 'viajes', 'airbnb', 'booking', 'expedia', 'despegar'],
+      keywords: [
+        'hoteles',
+        'viajes',
+        'airbnb',
+        'booking',
+        'expedia',
+        'despegar',
+      ],
     ),
     CashbackCategorySpec(
       label: 'Casetas / Estacionamiento',
@@ -133,12 +207,30 @@ class CashbackCategoryCatalog {
     CashbackCategorySpec(
       label: 'Ropa / Moda',
       group: 'Entretenimiento y Estilo de vida',
-      keywords: ['ropa', 'moda', 'zara', 'h&m', 'bershka', 'pull&bear', 'shein', 'liverpool', 'palacio de hierro', 'nike', 'adidas'],
+      keywords: [
+        'ropa',
+        'moda',
+        'zara',
+        'h&m',
+        'bershka',
+        'pull&bear',
+        'shein',
+        'liverpool',
+        'palacio de hierro',
+        'nike',
+        'adidas',
+      ],
     ),
     CashbackCategorySpec(
       label: 'Entretenimiento',
       group: 'Entretenimiento y Estilo de vida',
-      keywords: ['entretenimiento', 'ticketmaster', 'boletia', 'conciertos', 'teatro'],
+      keywords: [
+        'entretenimiento',
+        'ticketmaster',
+        'boletia',
+        'conciertos',
+        'teatro',
+      ],
     ),
     CashbackCategorySpec(
       label: 'Cines y teatros',
@@ -148,17 +240,43 @@ class CashbackCategoryCatalog {
     CashbackCategorySpec(
       label: 'Música / Streaming',
       group: 'Entretenimiento y Estilo de vida',
-      keywords: ['musica', 'spotify', 'apple music', 'youtube music', 'deezer', 'tidal', 'netflix', 'disney', 'hbo', 'prime video'],
+      keywords: [
+        'musica',
+        'spotify',
+        'apple music',
+        'youtube music',
+        'deezer',
+        'tidal',
+        'netflix',
+        'disney',
+        'hbo',
+        'prime video',
+      ],
     ),
     CashbackCategorySpec(
       label: 'Videojuegos',
       group: 'Entretenimiento y Estilo de vida',
-      keywords: ['videojuegos', 'steam', 'xbox', 'playstation', 'nintendo', 'epic games', 'riot'],
+      keywords: [
+        'videojuegos',
+        'steam',
+        'xbox',
+        'playstation',
+        'nintendo',
+        'epic games',
+        'riot',
+      ],
     ),
     CashbackCategorySpec(
       label: 'Gimnasios / Deportes',
       group: 'Entretenimiento y Estilo de vida',
-      keywords: ['gimnasios', 'deportes', 'smart fit', 'sport city', 'decathlon', 'innovasport'],
+      keywords: [
+        'gimnasios',
+        'deportes',
+        'smart fit',
+        'sport city',
+        'decathlon',
+        'innovasport',
+      ],
     ),
     CashbackCategorySpec(
       label: 'Belleza / Cuidado personal',
@@ -168,17 +286,43 @@ class CashbackCategoryCatalog {
     CashbackCategorySpec(
       label: 'Telefonía e internet',
       group: 'Servicios y Hogar',
-      keywords: ['telefonia', 'internet', 'telcel', 'at&t', 'movistar', 'bait', 'telmex', 'izzi', 'totalplay', 'megacable'],
+      keywords: [
+        'telefonia',
+        'internet',
+        'telcel',
+        'at&t',
+        'movistar',
+        'bait',
+        'telmex',
+        'izzi',
+        'totalplay',
+        'megacable',
+      ],
     ),
     CashbackCategorySpec(
       label: 'Pago de servicios',
       group: 'Servicios y Hogar',
-      keywords: ['pago de servicios', 'cfe', 'agua', 'naturgy', 'luz', 'predial'],
+      keywords: [
+        'pago de servicios',
+        'cfe',
+        'agua',
+        'naturgy',
+        'luz',
+        'predial',
+      ],
     ),
     CashbackCategorySpec(
       label: 'Escuelas / Educación',
       group: 'Servicios y Hogar',
-      keywords: ['escuelas', 'educacion', 'colegiatura', 'universidad', 'udemy', 'coursera', 'platzi'],
+      keywords: [
+        'escuelas',
+        'educacion',
+        'colegiatura',
+        'universidad',
+        'udemy',
+        'coursera',
+        'platzi',
+      ],
     ),
     CashbackCategorySpec(
       label: 'Tiendas de mascotas',
@@ -193,12 +337,29 @@ class CashbackCategoryCatalog {
     CashbackCategorySpec(
       label: 'Compras en línea',
       group: 'Servicios y Hogar',
-      keywords: ['compras', 'amazon', 'mercado libre', 'mercadolibre', 'temu', 'aliexpress', 'apple'],
+      keywords: [
+        'compras',
+        'amazon',
+        'mercado libre',
+        'mercadolibre',
+        'temu',
+        'aliexpress',
+        'apple',
+      ],
     ),
     CashbackCategorySpec(
       label: 'Suscripciones',
       group: 'Servicios y Hogar',
-      keywords: ['suscripciones', 'netflix', 'spotify', 'icloud', 'google one', 'chatgpt', 'openai', 'youtube'],
+      keywords: [
+        'suscripciones',
+        'netflix',
+        'spotify',
+        'icloud',
+        'google one',
+        'chatgpt',
+        'openai',
+        'youtube',
+      ],
     ),
   ];
 
@@ -302,7 +463,8 @@ class MexicanBankCatalog {
   ];
 
   /// Subscription/membership plans for Mexican banks whose cashback changes by plan.
-  static const Map<String, List<BankSubscriptionPlan>> subscriptionPlansByBankId = {
+  static const Map<String, List<BankSubscriptionPlan>>
+  subscriptionPlansByBankId = {
     'plata': [
       BankSubscriptionPlan(
         name: 'Estándar',
@@ -310,7 +472,8 @@ class MexicanBankCatalog {
         baseRate: 0.0,
         allPurchasesTierRate: 0.5,
         monthlyCapMxn: 1000.0,
-        summary: '3 categorías/mes • 0.5% en Todas las compras • Tope \$1,000/mes',
+        summary:
+            '3 categorías/mes • 0.5% en Todas las compras • Tope \$1,000/mes',
       ),
       BankSubscriptionPlan(
         name: 'Plata Plus',
@@ -318,7 +481,8 @@ class MexicanBankCatalog {
         baseRate: 0.0,
         allPurchasesTierRate: 1.0,
         monthlyCapMxn: 3000.0,
-        summary: '4 categorías/mes • 1% en Todas las compras • Tope \$3,000/mes',
+        summary:
+            '4 categorías/mes • 1% en Todas las compras • Tope \$3,000/mes',
       ),
     ],
     'klar': [
@@ -334,9 +498,28 @@ class MexicanBankCatalog {
         monthlyFee: 'Gasto ≥ \$2,500',
         baseRate: 0.0,
         tiers: [
-          CashbackTier(label: 'Delivery', rate: 2.0, keywords: ['rappi', 'uber eats', 'didi food', 'alimentos']),
-          CashbackTier(label: 'Supermercados', rate: 1.0, keywords: ['supermercado', 'walmart', 'costco', 'soriana', 'chedraui', 'sams']),
-          CashbackTier(label: 'Suscripciones', rate: 1.0, keywords: ['suscripciones', 'netflix', 'spotify', 'disney']),
+          CashbackTier(
+            label: 'Delivery',
+            rate: 2.0,
+            keywords: ['rappi', 'uber eats', 'didi food', 'alimentos'],
+          ),
+          CashbackTier(
+            label: 'Supermercados',
+            rate: 1.0,
+            keywords: [
+              'supermercado',
+              'walmart',
+              'costco',
+              'soriana',
+              'chedraui',
+              'sams',
+            ],
+          ),
+          CashbackTier(
+            label: 'Suscripciones',
+            rate: 1.0,
+            keywords: ['suscripciones', 'netflix', 'spotify', 'disney'],
+          ),
         ],
         summary: '1%–2% en delivery, supermercados y suscripciones',
       ),
@@ -345,9 +528,28 @@ class MexicanBankCatalog {
         monthlyFee: 'Nivel Platino',
         baseRate: 0.0,
         tiers: [
-          CashbackTier(label: 'Supermercados', rate: 6.0, keywords: ['supermercado', 'walmart', 'costco', 'soriana', 'chedraui', 'sams']),
-          CashbackTier(label: 'Suscripciones', rate: 6.0, keywords: ['suscripciones', 'netflix', 'spotify', 'disney']),
-          CashbackTier(label: 'Delivery', rate: 3.0, keywords: ['rappi', 'uber eats', 'didi food', 'alimentos']),
+          CashbackTier(
+            label: 'Supermercados',
+            rate: 6.0,
+            keywords: [
+              'supermercado',
+              'walmart',
+              'costco',
+              'soriana',
+              'chedraui',
+              'sams',
+            ],
+          ),
+          CashbackTier(
+            label: 'Suscripciones',
+            rate: 6.0,
+            keywords: ['suscripciones', 'netflix', 'spotify', 'disney'],
+          ),
+          CashbackTier(
+            label: 'Delivery',
+            rate: 3.0,
+            keywords: ['rappi', 'uber eats', 'didi food', 'alimentos'],
+          ),
         ],
         summary: 'Hasta 6% en supermercados y suscripciones',
       ),
@@ -365,7 +567,11 @@ class MexicanBankCatalog {
         monthlyFee: 'Suscripción',
         baseRate: 0.0,
         tiers: [
-          CashbackTier(label: 'Mercado Libre', rate: 2.0, keywords: ['mercado libre', 'mercadolibre', 'compras']),
+          CashbackTier(
+            label: 'Mercado Libre',
+            rate: 2.0,
+            keywords: ['mercado libre', 'mercadolibre', 'compras'],
+          ),
         ],
         summary: '2% de cashback en Mercado Libre con TDC Mercado Pago',
       ),
@@ -376,9 +582,17 @@ class MexicanBankCatalog {
         monthlyFee: 'Gratis',
         baseRate: 1.0,
         tiers: [
-          CashbackTier(label: 'Todas las compras', rate: 1.0, keywords: ['general']),
+          CashbackTier(
+            label: 'Todas las compras',
+            rate: 1.0,
+            keywords: ['general'],
+          ),
           CashbackTier(label: 'Rappi', rate: 3.0, keywords: ['rappi']),
-          CashbackTier(label: 'RappiTravel', rate: 5.0, keywords: ['rappitravel', 'vuelo', 'hotel']),
+          CashbackTier(
+            label: 'RappiTravel',
+            rate: 5.0,
+            keywords: ['rappitravel', 'vuelo', 'hotel'],
+          ),
         ],
         summary: '1% en todas las compras • 3% en app Rappi',
       ),
@@ -387,9 +601,17 @@ class MexicanBankCatalog {
         monthlyFee: '~\$109/mes',
         baseRate: 1.0,
         tiers: [
-          CashbackTier(label: 'Todas las compras', rate: 1.0, keywords: ['general']),
+          CashbackTier(
+            label: 'Todas las compras',
+            rate: 1.0,
+            keywords: ['general'],
+          ),
           CashbackTier(label: 'Rappi', rate: 5.0, keywords: ['rappi']),
-          CashbackTier(label: 'RappiTravel', rate: 5.0, keywords: ['rappitravel', 'vuelo', 'hotel']),
+          CashbackTier(
+            label: 'RappiTravel',
+            rate: 5.0,
+            keywords: ['rappitravel', 'vuelo', 'hotel'],
+          ),
         ],
         summary: '1% general • hasta 5% en app Rappi + envíos gratis',
       ),
@@ -407,8 +629,16 @@ class MexicanBankCatalog {
         monthlyFee: '6 compras o Fan',
         baseRate: 1.0,
         tiers: [
-          CashbackTier(label: 'Todas las compras', rate: 1.0, keywords: ['general']),
-          CashbackTier(label: 'Compras en línea', rate: 2.0, keywords: ['compras', 'amazon', 'mercado libre']),
+          CashbackTier(
+            label: 'Todas las compras',
+            rate: 1.0,
+            keywords: ['general'],
+          ),
+          CashbackTier(
+            label: 'Compras en línea',
+            rate: 2.0,
+            keywords: ['compras', 'amazon', 'mercado libre'],
+          ),
         ],
         summary: '1% física • 2% virtual • Tasa preferencial Inversión Hey',
       ),
@@ -450,8 +680,12 @@ class MexicanBankCatalog {
       brandColorHex: 0xFF7C3AED,
       supportsPockets: true,
       typicalSavingsRate: 12.0,
-      debitReward: BankRewardProfile(summary: 'Cuenta Nu + Cajitas con rendimiento'),
-      creditReward: BankRewardProfile(summary: 'Sin anualidad ni cashback base'),
+      debitReward: BankRewardProfile(
+        summary: 'Cuenta Nu + Cajitas con rendimiento',
+      ),
+      creditReward: BankRewardProfile(
+        summary: 'Sin anualidad ni cashback base',
+      ),
     ),
     MexicanBankInfo(
       id: 'plata',
@@ -469,13 +703,22 @@ class MexicanBankCatalog {
     ),
     MexicanBankInfo(
       id: 'didi',
-      name: 'DiDi (Card / Cuenta / Préstamos)',
+      name: 'DiDi',
       category: 'Fintech / Digital',
-      aliases: ['didi', 'didicard', 'didi card', 'didicuenta', 'didi cuenta', 'didi prestamos'],
+      aliases: [
+        'didi',
+        'didicard',
+        'didi card',
+        'didicuenta',
+        'didi cuenta',
+        'didi prestamos',
+      ],
       brandColorHex: 0xFFF97316,
       supportsPockets: true,
       typicalSavingsRate: 15.0,
-      debitReward: BankRewardProfile(summary: 'DiDi Cuenta con rendimiento diario'),
+      debitReward: BankRewardProfile(
+        summary: 'DiDi Cuenta con rendimiento diario',
+      ),
       creditReward: BankRewardProfile(
         rewardType: RewardType.cashback,
         baseRate: 1.0,
@@ -545,7 +788,13 @@ class MexicanBankCatalog {
           CashbackTier(
             label: 'Categorías Klar Plus / Platino',
             rate: 3.0,
-            keywords: ['supermercado', 'transporte', 'gasolina', 'alimentos', 'streaming'],
+            keywords: [
+              'supermercado',
+              'transporte',
+              'gasolina',
+              'alimentos',
+              'streaming',
+            ],
           ),
         ],
         summary: '1%–6% cashback según nivel Klar Plus/Platino',
@@ -675,7 +924,9 @@ class MexicanBankCatalog {
       aliases: ['bbva', 'bancomer', 'puntos bbva'],
       brandColorHex: 0xFF1D4ED8,
       supportsPockets: true,
-      debitReward: BankRewardProfile(summary: 'Sin puntos base (Apartados BBVA)'),
+      debitReward: BankRewardProfile(
+        summary: 'Sin puntos base (Apartados BBVA)',
+      ),
       creditReward: BankRewardProfile(
         rewardType: RewardType.points,
         baseRate: 9.0,
@@ -686,7 +937,14 @@ class MexicanBankCatalog {
       id: 'banamex',
       name: 'Banamex (Citibanamex)',
       category: 'Banco tradicional',
-      aliases: ['banamex', 'citibanamex', 'citi', 'puntos premia', 'costco banamex', 'joy'],
+      aliases: [
+        'banamex',
+        'citibanamex',
+        'citi',
+        'puntos premia',
+        'costco banamex',
+        'joy',
+      ],
       brandColorHex: 0xFF0369A1,
       debitReward: BankRewardProfile(summary: 'Sin recompensas base en débito'),
       creditReward: BankRewardProfile(
@@ -699,7 +957,13 @@ class MexicanBankCatalog {
       id: 'santander',
       name: 'Santander México',
       category: 'Banco tradicional',
-      aliases: ['santander', 'likeu', 'like u', 'cashback baby', 'fiesta rewards'],
+      aliases: [
+        'santander',
+        'likeu',
+        'like u',
+        'cashback baby',
+        'fiesta rewards',
+      ],
       brandColorHex: 0xFFB91C1C,
       debitReward: BankRewardProfile(
         rewardType: RewardType.cashback,
@@ -708,12 +972,24 @@ class MexicanBankCatalog {
           CashbackTier(
             label: 'Farmacias (Cashback Baby)',
             rate: 3.0,
-            keywords: ['farmacia', 'del ahorro', 'guadalajara', 'san pablo', 'salud'],
+            keywords: [
+              'farmacia',
+              'del ahorro',
+              'guadalajara',
+              'san pablo',
+              'salud',
+            ],
           ),
           CashbackTier(
             label: 'Restaurantes y Entretenimiento',
             rate: 2.0,
-            keywords: ['restaurante', 'alimentos', 'entretenimiento', 'cine', 'starbucks'],
+            keywords: [
+              'restaurante',
+              'alimentos',
+              'entretenimiento',
+              'cine',
+              'starbucks',
+            ],
           ),
           CashbackTier(
             label: 'Gasolineras',
@@ -890,7 +1166,13 @@ class MexicanBankCatalog {
       id: 'amex',
       name: 'American Express',
       category: 'Banco tradicional',
-      aliases: ['amex', 'american express', 'membership rewards', 'gold elite', 'platinum'],
+      aliases: [
+        'amex',
+        'american express',
+        'membership rewards',
+        'gold elite',
+        'platinum',
+      ],
       brandColorHex: 0xFF0284C7,
       creditReward: BankRewardProfile(
         rewardType: RewardType.points,
@@ -1013,16 +1295,27 @@ class MexicanBankCatalog {
     ),
   ];
 
-  /// Looks up a bank in the Mexican catalog by exact name, id, or alias substring.
+  /// Looks up a bank in the Mexican catalog by exact name, id, or alias match.
   static MexicanBankInfo? findByName(String raw) {
     final q = raw.toLowerCase().trim();
     if (q.isEmpty) return null;
     for (final b in banks) {
       if (b.id == q || b.name.toLowerCase() == q) return b;
     }
+    bool aliasMatches(String alias) {
+      if (alias.length <= 3) {
+        return RegExp(
+          r'(?:^|[^a-záéíóúüñ0-9])' +
+              RegExp.escape(alias) +
+              r'(?:$|[^a-záéíóúüñ0-9])',
+        ).hasMatch(q);
+      }
+      return q.contains(alias);
+    }
+
     for (final b in banks) {
-      if (q.contains(b.name.toLowerCase()) ||
-          b.aliases.any((a) => q.contains(a))) {
+      final nameLow = b.name.toLowerCase();
+      if (aliasMatches(nameLow) || b.aliases.any(aliasMatches)) {
         return b;
       }
     }

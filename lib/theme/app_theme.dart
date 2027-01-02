@@ -14,8 +14,7 @@ class AppColors {
 
   static Color get primary =>
       isDark ? const Color(0xFF7B9BFF) : const Color(0xFF4F6FEF);
-  static Color get onPrimary =>
-      isDark ? const Color(0xFF0B0E14) : Colors.white;
+  static Color get onPrimary => isDark ? const Color(0xFF0B0E14) : Colors.white;
   static Color get primaryBright =>
       isDark ? const Color(0xFF9AB4FF) : const Color(0xFF6381F7);
   static Color get primaryDeep =>
@@ -50,16 +49,19 @@ class AppTheme {
   static ThemeData _buildTheme({required bool isDark}) {
     final bg = isDark ? const Color(0xFF0B0E14) : const Color(0xFFF4F6FA);
     final surface = isDark ? const Color(0xFF141923) : const Color(0xFFFFFFFF);
-    final surfaceElev =
-        isDark ? const Color(0xFF1B2230) : const Color(0xFFEEF2F8);
+    final surfaceElev = isDark
+        ? const Color(0xFF1B2230)
+        : const Color(0xFFEEF2F8);
     final border = isDark ? const Color(0xFF252E40) : const Color(0xFFDCE3EE);
     final primary = isDark ? const Color(0xFF7B9BFF) : const Color(0xFF4F6FEF);
     final green = isDark ? const Color(0xFF22C55E) : const Color(0xFF16A34A);
     final red = isDark ? const Color(0xFFF87171) : const Color(0xFFDC2626);
-    final textPrimary =
-        isDark ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A);
-    final textSecondary =
-        isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569);
+    final textPrimary = isDark
+        ? const Color(0xFFF8FAFC)
+        : const Color(0xFF0F172A);
+    final textSecondary = isDark
+        ? const Color(0xFF94A3B8)
+        : const Color(0xFF475569);
     const textMuted = Color(0xFF64748B);
     final onPrimary = isDark ? const Color(0xFF0B0E14) : Colors.white;
     final navBg = isDark ? const Color(0xFF0F131C) : const Color(0xFFFFFFFF);
@@ -70,17 +72,16 @@ class AppTheme {
 
     return base.copyWith(
       scaffoldBackgroundColor: bg,
-      colorScheme: (isDark
-              ? const ColorScheme.dark()
-              : const ColorScheme.light())
-          .copyWith(
-        primary: primary,
-        secondary: green,
-        surface: surface,
-        error: red,
-        onPrimary: onPrimary,
-        onSurface: textPrimary,
-      ),
+      colorScheme:
+          (isDark ? const ColorScheme.dark() : const ColorScheme.light())
+              .copyWith(
+                primary: primary,
+                secondary: green,
+                surface: surface,
+                error: red,
+                onPrimary: onPrimary,
+                onSurface: textPrimary,
+              ),
       appBarTheme: AppBarTheme(
         backgroundColor: bg,
         foregroundColor: textPrimary,
@@ -114,8 +115,10 @@ class AppTheme {
         fillColor: surfaceElev,
         hintStyle: const TextStyle(color: textMuted),
         labelStyle: TextStyle(color: textSecondary),
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 14,
+        ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
           borderSide: BorderSide(color: border),

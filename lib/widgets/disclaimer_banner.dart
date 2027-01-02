@@ -7,8 +7,7 @@ class DisclaimerBanner extends StatelessWidget {
 
   const DisclaimerBanner({
     super.key,
-    this.text =
-        'Aviso: Todos los datos, saldos y rendimientos mostrados son aproximados y pueden variar según las condiciones, tasas y fechas de corte de cada institución financiera.',
+    this.text = 'Aviso: Todos los datos, saldos y rendimientos mostrados son aproximados y pueden variar según las condiciones, tasas y fechas de corte de cada institución financiera.',
   });
 
   @override
@@ -18,18 +17,12 @@ class DisclaimerBanner extends StatelessWidget {
       decoration: BoxDecoration(
         color: AppColors.amber.withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: AppColors.amber.withValues(alpha: 0.3),
-        ),
+        border: Border.all(color: AppColors.amber.withValues(alpha: 0.3)),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(
-            Icons.info_outline_rounded,
-            color: AppColors.amber,
-            size: 18,
-          ),
+          Icon(Icons.info_outline_rounded, color: AppColors.amber, size: 18),
           const SizedBox(width: 10),
           Expanded(
             child: Text(

@@ -46,3 +46,15 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Agent metadata, secrets, local databases, and build artifacts
+.agents/
+*.jks
+*.keystore
+key.properties
+.env
+.env.*
+*.db
+*.sqlite
+financify.apk
+

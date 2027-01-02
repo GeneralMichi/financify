@@ -21,7 +21,6 @@ class AccountDetailPagerScreen extends StatefulWidget {
 
 class _AccountDetailPagerScreenState extends State<AccountDetailPagerScreen> {
   PageController? _controller;
-  int _currentIndex = 0;
 
   @override
   void dispose() {
@@ -55,14 +54,12 @@ class _AccountDetailPagerScreenState extends State<AccountDetailPagerScreen> {
 
     if (_controller == null) {
       final idx = accounts.indexWhere((a) => a.id == widget.initialAccountId);
-      _currentIndex = idx >= 0 ? idx : 0;
-      _controller = PageController(initialPage: _currentIndex);
+      _controller = PageController(initialPage: idx >= 0 ? idx : 0);
     }
 
     return PageView.builder(
       controller: _controller,
       itemCount: accounts.length,
-      onPageChanged: (i) => setState(() => _currentIndex = i),
       itemBuilder: (context, index) => _buildDetailFor(accounts[index]),
     );
   }

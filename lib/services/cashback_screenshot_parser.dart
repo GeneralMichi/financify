@@ -18,7 +18,7 @@ class RewardsScreenshotResult {
 /// (Plata Card, DiDi Card, RappiCard, Santander LikeU, HSBC 2Now, BBVA, Revolut, etc.).
 class CashbackScreenshotParser {
   static const Map<String, ({String labelEs, List<String> keywords})>
-      _categoryDict = {
+  _categoryDict = {
     'clothing': (
       labelEs: 'Ropa',
       keywords: [
@@ -151,15 +151,38 @@ class CashbackScreenshotParser {
     ),
     'supermercados': (
       labelEs: 'Supermercados',
-      keywords: ['supermercado', 'walmart', 'soriana', 'chedraui', 'heb', 'costco'],
+      keywords: [
+        'supermercado',
+        'walmart',
+        'soriana',
+        'chedraui',
+        'heb',
+        'costco',
+      ],
     ),
     'supermercado': (
       labelEs: 'Supermercados',
-      keywords: ['supermercado', 'walmart', 'soriana', 'chedraui', 'heb', 'costco'],
+      keywords: [
+        'supermercado',
+        'walmart',
+        'soriana',
+        'chedraui',
+        'heb',
+        'costco',
+      ],
     ),
     'gas': (
       labelEs: 'Gasolina',
-      keywords: ['gasolina', 'gasolineras', 'gas', 'pemex', 'bp', 'mobil', 'shell', 'o500'],
+      keywords: [
+        'gasolina',
+        'gasolineras',
+        'gas',
+        'pemex',
+        'bp',
+        'mobil',
+        'shell',
+        'o500',
+      ],
     ),
     'gasolina': (
       labelEs: 'Gasolina',
@@ -184,11 +207,25 @@ class CashbackScreenshotParser {
     ),
     'farmacias': (
       labelEs: 'Farmacias',
-      keywords: ['farmacia', 'farmacias', 'salud', 'del ahorro', 'guadalajara', 'san pablo'],
+      keywords: [
+        'farmacia',
+        'farmacias',
+        'salud',
+        'del ahorro',
+        'guadalajara',
+        'san pablo',
+      ],
     ),
     'health': (
       labelEs: 'Salud',
-      keywords: ['salud', 'health', 'farmacia', 'hospital', 'doctor', 'clinica'],
+      keywords: [
+        'salud',
+        'health',
+        'farmacia',
+        'hospital',
+        'doctor',
+        'clinica',
+      ],
     ),
     'salud': (
       labelEs: 'Salud',
@@ -196,7 +233,14 @@ class CashbackScreenshotParser {
     ),
     'beauty': (
       labelEs: 'Belleza',
-      keywords: ['belleza', 'beauty', 'sephora', 'sally', 'estetica', 'barberia'],
+      keywords: [
+        'belleza',
+        'beauty',
+        'sephora',
+        'sally',
+        'estetica',
+        'barberia',
+      ],
     ),
     'belleza': (
       labelEs: 'Belleza',
@@ -204,7 +248,14 @@ class CashbackScreenshotParser {
     ),
     'sports': (
       labelEs: 'Deportes',
-      keywords: ['deportes', 'sports', 'gym', 'smartfit', 'innovasport', 'decathlon'],
+      keywords: [
+        'deportes',
+        'sports',
+        'gym',
+        'smartfit',
+        'innovasport',
+        'decathlon',
+      ],
     ),
     'deportes': (
       labelEs: 'Deportes',
@@ -220,7 +271,16 @@ class CashbackScreenshotParser {
     ),
     'travel': (
       labelEs: 'Viajes',
-      keywords: ['viajes', 'travel', 'aeromexico', 'volaris', 'viva', 'airbnb', 'hotel', 'booking'],
+      keywords: [
+        'viajes',
+        'travel',
+        'aeromexico',
+        'volaris',
+        'viva',
+        'airbnb',
+        'hotel',
+        'booking',
+      ],
     ),
     'viajes': (
       labelEs: 'Viajes',
@@ -228,23 +288,63 @@ class CashbackScreenshotParser {
     ),
     'telecom': (
       labelEs: 'Telefonía e Internet',
-      keywords: ['telefonia', 'internet', 'telcel', 'at&t', 'telmex', 'izzi', 'totalplay'],
+      keywords: [
+        'telefonia',
+        'internet',
+        'telcel',
+        'at&t',
+        'telmex',
+        'izzi',
+        'totalplay',
+      ],
     ),
     'telefonía': (
       labelEs: 'Telefonía e Internet',
-      keywords: ['telefonia', 'internet', 'telcel', 'at&t', 'telmex', 'izzi', 'totalplay'],
+      keywords: [
+        'telefonia',
+        'internet',
+        'telcel',
+        'at&t',
+        'telmex',
+        'izzi',
+        'totalplay',
+      ],
     ),
     'telefonia': (
       labelEs: 'Telefonía e Internet',
-      keywords: ['telefonia', 'internet', 'telcel', 'at&t', 'telmex', 'izzi', 'totalplay'],
+      keywords: [
+        'telefonia',
+        'internet',
+        'telcel',
+        'at&t',
+        'telmex',
+        'izzi',
+        'totalplay',
+      ],
     ),
     'internet': (
       labelEs: 'Telefonía e Internet',
-      keywords: ['telefonia', 'internet', 'telcel', 'at&t', 'telmex', 'izzi', 'totalplay'],
+      keywords: [
+        'telefonia',
+        'internet',
+        'telcel',
+        'at&t',
+        'telmex',
+        'izzi',
+        'totalplay',
+      ],
     ),
     'electronics': (
       labelEs: 'Electrónica',
-      keywords: ['electronica', 'electronics', 'apple', 'samsung', 'best buy', 'amazon', 'mercado libre'],
+      keywords: [
+        'electronica',
+        'electronics',
+        'apple',
+        'samsung',
+        'best buy',
+        'amazon',
+        'mercado libre',
+      ],
     ),
     'electrónica': (
       labelEs: 'Electrónica',
@@ -264,7 +364,15 @@ class CashbackScreenshotParser {
     ),
     'streaming': (
       labelEs: 'Streaming / Suscripciones',
-      keywords: ['streaming', 'suscripciones', 'netflix', 'disney', 'hbo', 'prime', 'spotify'],
+      keywords: [
+        'streaming',
+        'suscripciones',
+        'netflix',
+        'disney',
+        'hbo',
+        'prime',
+        'spotify',
+      ],
     ),
     'delivery': (
       labelEs: 'Delivery',
@@ -293,11 +401,7 @@ class CashbackScreenshotParser {
         );
       }
     }
-    return CashbackTier(
-      label: cleaned,
-      rate: rate,
-      keywords: [low],
-    );
+    return CashbackTier(label: cleaned, rate: rate, keywords: [low]);
   }
 
   /// Parses OCR text from any bank cashback / categories screenshot into [CashbackTier] rules.
@@ -355,7 +459,11 @@ class CashbackScreenshotParser {
       if (inlinePrefix != null) {
         final r = double.tryParse(inlinePrefix.group(1)!);
         final lbl = inlinePrefix.group(2)!.trim();
-        if (r != null && r > 0 && r <= 50 && lbl.length >= 2 && !_noiseLine.hasMatch(lbl)) {
+        if (r != null &&
+            r > 0 &&
+            r <= 50 &&
+            lbl.length >= 2 &&
+            !_noiseLine.hasMatch(lbl)) {
           addUnique(_buildTier(lbl, r));
           continue;
         }
@@ -439,10 +547,9 @@ class CashbackScreenshotParser {
     for (final re in pointsPatterns) {
       for (final m in re.allMatches(normalized)) {
         // Ignore rate phrases like "6 puntos / $100" or "1 punto por cada $10"
-        final tail = normalized.substring(
-          m.end,
-          (m.end + 18).clamp(0, normalized.length),
-        ).toLowerCase();
+        final tail = normalized
+            .substring(m.end, (m.end + 18).clamp(0, normalized.length))
+            .toLowerCase();
         if (tail.contains('/ \$') ||
             tail.contains('/\$') ||
             tail.contains('por cada') ||

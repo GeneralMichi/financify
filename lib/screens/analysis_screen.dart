@@ -196,10 +196,7 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
       ...provider.categoryBudgets.keys,
     }.toList()..sort();
 
-    String selectedCat = initialCategory ?? categories.first;
-    final ctrl = TextEditingController(
-      text: provider.categoryBudgets[selectedCat]?.toStringAsFixed(0) ?? '',
-    );
+    final selectedCat = initialCategory ?? categories.first;
 
     await showModalBottomSheet<void>(
       context: context,
@@ -208,69 +205,10 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setModalState) {
-          final bottomInset = MediaQuery.of(ctx).viewInsets.bottom;
-          return Padding(
-            padding: EdgeInsets.fromLTRB(20, 20, 20, bottomInset + 20),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  'Presupuesto mensual por categoría',
-                  style: TextStyle(
-                    color: AppColors.textPrimary,
-                    fontSize: 17,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                DropdownButtonFormField<String>(
-                  initialValue: selectedCat,
-                  decoration: const InputDecoration(labelText: 'Categoría'),
-                  items: categories
-                      .map((c) => DropdownMenuItem(value: c, child: Text(c)))
-                      .toList(),
-                  onChanged: (v) {
-                    if (v != null) {
-                      setModalState(() {
-                        selectedCat = v;
-                        ctrl.text =
-                            provider.categoryBudgets[v]?.toStringAsFixed(0) ??
-                            '';
-                      });
-                    }
-                  },
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: ctrl,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
-                  ),
-                  decoration: const InputDecoration(
-                    labelText: 'Límite mensual (MXN)',
-                    prefixText: '\$ ',
-                    hintText: 'Deja vacío o 0 para quitar límite',
-                  ),
-                ),
-                const SizedBox(height: 16),
-                ElevatedButton(
-                  onPressed: () async {
-                    final val = double.tryParse(ctrl.text.trim()) ?? 0.0;
-                    await provider.setCategoryBudget(
-                      selectedCat,
-                      val > 0 ? val : null,
-                    );
-                    if (ctx.mounted) Navigator.pop(ctx);
-                  },
-                  child: const Text('Guardar presupuesto'),
-                ),
-              ],
-            ),
-          );
-        },
+      builder: (_) => _BudgetEditorSheet(
+        provider: provider,
+        categories: categories,
+        initialCategory: selectedCat,
       ),
     );
   }
@@ -495,11 +433,13 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
             const SizedBox(height: 10),
 
             // Exclude own transfers toggle
-            Row(
+            Wrap(
               children: [
                 FilterChip(
                   label: const Text(
                     'Excluir transferencias propias',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: TextStyle(fontSize: 12),
                   ),
                   selected: _excludeOwnTransfers,
@@ -667,18 +607,29 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  'Presupuestos del mes',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textPrimary,
+                Expanded(
+                  child: Text(
+                    'Presupuestos del mes',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textPrimary,
+                    ),
                   ),
                 ),
-                TextButton.icon(
-                  onPressed: () => _showBudgetEditorSheet(context),
-                  icon: const Icon(Icons.add_rounded, size: 16),
-                  label: const Text('Definir límite'),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: TextButton.icon(
+                    onPressed: () => _showBudgetEditorSheet(context),
+                    icon: const Icon(Icons.add_rounded, size: 16),
+                    label: const Text(
+                      'Definir límite',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
                 ),
               ],
             ),
@@ -729,6 +680,8 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                               Expanded(
                                 child: Text(
                                   b.key,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
                                     color: AppColors.textPrimary,
                                     fontWeight: FontWeight.w600,
@@ -736,12 +689,20 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                                   ),
                                 ),
                               ),
-                              Text(
-                                '${Formatters.mxnMaybeHidden(spent, hidden)} / ${Formatters.mxnMaybeHidden(b.value, hidden)}',
-                                style: TextStyle(
-                                  color: barColor,
-                                  fontWeight: FontWeight.w700,
-                                  fontSize: 12,
+                              const SizedBox(width: 8),
+                              Flexible(
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  alignment: Alignment.centerRight,
+                                  child: Text(
+                                    '${Formatters.mxnMaybeHidden(spent, hidden)} / ${Formatters.mxnMaybeHidden(b.value, hidden)}',
+                                    maxLines: 1,
+                                    style: TextStyle(
+                                      color: barColor,
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 12,
+                                    ),
+                                  ),
                                 ),
                               ),
                             ],
@@ -767,19 +728,29 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  'Desglose por categoría',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textPrimary,
+                Expanded(
+                  child: Text(
+                    'Desglose por categoría',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textPrimary,
+                    ),
                   ),
                 ),
-                Text(
-                  'Toca para ver detalle',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: AppColors.textSecondary.withValues(alpha: 0.8),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    'Toca para ver detalle',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.end,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: AppColors.textSecondary.withValues(alpha: 0.8),
+                    ),
                   ),
                 ),
               ],
@@ -884,6 +855,116 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
               }),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _BudgetEditorSheet extends StatefulWidget {
+  final FinanceProvider provider;
+  final List<String> categories;
+  final String initialCategory;
+
+  const _BudgetEditorSheet({
+    required this.provider,
+    required this.categories,
+    required this.initialCategory,
+  });
+
+  @override
+  State<_BudgetEditorSheet> createState() => _BudgetEditorSheetState();
+}
+
+class _BudgetEditorSheetState extends State<_BudgetEditorSheet> {
+  late String _selectedCat;
+  late final TextEditingController _ctrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _selectedCat = widget.initialCategory;
+    _ctrl = TextEditingController(
+      text:
+          widget.provider.categoryBudgets[_selectedCat]?.toStringAsFixed(0) ??
+          '',
+    );
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(20, 20, 20, bottomInset + 20),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'Presupuesto mensual por categoría',
+            style: TextStyle(
+              color: AppColors.textPrimary,
+              fontSize: 17,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 12),
+          DropdownButtonFormField<String>(
+            isExpanded: true,
+            initialValue: _selectedCat,
+            decoration: const InputDecoration(labelText: 'Categoría'),
+            items: widget.categories
+                .map(
+                  (c) => DropdownMenuItem(
+                    value: c,
+                    child: Text(
+                      c,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                )
+                .toList(),
+            onChanged: (v) {
+              if (v != null) {
+                setState(() {
+                  _selectedCat = v;
+                  _ctrl.text =
+                      widget.provider.categoryBudgets[v]?.toStringAsFixed(0) ??
+                      '';
+                });
+              }
+            },
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _ctrl,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: const InputDecoration(
+              labelText: 'Límite mensual (MXN)',
+              prefixText: '\$ ',
+              hintText: 'Deja vacío o 0 para quitar límite',
+            ),
+          ),
+          const SizedBox(height: 16),
+          ElevatedButton(
+            onPressed: () async {
+              final val =
+                  double.tryParse(_ctrl.text.replaceAll(',', '').trim()) ?? 0.0;
+              await widget.provider.setCategoryBudget(
+                _selectedCat,
+                val > 0 ? val : null,
+              );
+              if (context.mounted) Navigator.pop(context);
+            },
+            child: const Text('Guardar presupuesto'),
+          ),
+        ],
       ),
     );
   }

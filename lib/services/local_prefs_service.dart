@@ -53,16 +53,16 @@ class NotificationPrefs {
   }
 
   Map<String, dynamic> toMap() => {
-        'cutDayEnabled': cutDayEnabled,
-        'cutDaysBefore': cutDaysBefore,
-        'paymentDueEnabled': paymentDueEnabled,
-        'paymentDueDaysBefore': paymentDueDaysBefore,
-        'subscriptionsEnabled': subscriptionsEnabled,
-        'subscriptionDaysBefore': subscriptionDaysBefore,
-        'zenfiReminderEnabled': zenfiReminderEnabled,
-        'zenfiUpdateDay': zenfiUpdateDay,
-        'cashbackReminderEnabled': cashbackReminderEnabled,
-      };
+    'cutDayEnabled': cutDayEnabled,
+    'cutDaysBefore': cutDaysBefore,
+    'paymentDueEnabled': paymentDueEnabled,
+    'paymentDueDaysBefore': paymentDueDaysBefore,
+    'subscriptionsEnabled': subscriptionsEnabled,
+    'subscriptionDaysBefore': subscriptionDaysBefore,
+    'zenfiReminderEnabled': zenfiReminderEnabled,
+    'zenfiUpdateDay': zenfiUpdateDay,
+    'cashbackReminderEnabled': cashbackReminderEnabled,
+  };
 
   factory NotificationPrefs.fromMap(Map<String, dynamic> map) =>
       NotificationPrefs(
@@ -95,21 +95,22 @@ class SavingsGoal {
   });
 
   Map<String, dynamic> toMap() => {
-        'id': id,
-        'name': name,
-        'targetAmount': targetAmount,
-        'accountId': accountId,
-        'createdAt': createdAt.toIso8601String(),
-      };
+    'id': id,
+    'name': name,
+    'targetAmount': targetAmount,
+    'accountId': accountId,
+    'createdAt': createdAt.toIso8601String(),
+  };
 
   factory SavingsGoal.fromMap(Map<String, dynamic> map) => SavingsGoal(
-        id: (map['id'] as String?) ?? '',
-        name: (map['name'] as String?) ?? 'Meta',
-        targetAmount: ((map['targetAmount'] as num?) ?? 0).toDouble(),
-        accountId: map['accountId'] as String?,
-        createdAt: DateTime.tryParse((map['createdAt'] as String?) ?? '') ??
-            DateTime.now(),
-      );
+    id: (map['id'] as String?) ?? '',
+    name: (map['name'] as String?) ?? 'Meta',
+    targetAmount: ((map['targetAmount'] as num?) ?? 0).toDouble(),
+    accountId: map['accountId'] as String?,
+    createdAt:
+        DateTime.tryParse((map['createdAt'] as String?) ?? '') ??
+        DateTime.now(),
+  );
 }
 
 class CreditScoreEntry {
@@ -141,20 +142,21 @@ class CreditScoreEntry {
   }
 
   Map<String, dynamic> toMap() => {
-        'id': id,
-        'date': date.toIso8601String(),
-        'score': score,
-        'utilizationPct': utilizationPct,
-        'onTimePct': onTimePct,
-        'inquiries': inquiries,
-        'nextUpdateDate': nextUpdateDate?.toIso8601String(),
-        'source': source,
-      };
+    'id': id,
+    'date': date.toIso8601String(),
+    'score': score,
+    'utilizationPct': utilizationPct,
+    'onTimePct': onTimePct,
+    'inquiries': inquiries,
+    'nextUpdateDate': nextUpdateDate?.toIso8601String(),
+    'source': source,
+  };
 
   factory CreditScoreEntry.fromMap(Map<String, dynamic> map) =>
       CreditScoreEntry(
         id: (map['id'] as String?) ?? '',
-        date: DateTime.tryParse((map['date'] as String?) ?? '') ?? DateTime.now(),
+        date:
+            DateTime.tryParse((map['date'] as String?) ?? '') ?? DateTime.now(),
         score: (map['score'] as int?) ?? 600,
         utilizationPct: (map['utilizationPct'] as num?)?.toDouble(),
         onTimePct: (map['onTimePct'] as num?)?.toDouble(),
@@ -175,7 +177,8 @@ class LocalPrefsData {
   final List<String> dismissedRecurringNames;
   final Map<String, bool> monthlyCashbackOverrides;
   final String themeMode; // 'dark', 'light', 'system'
-  final String bankHolderName; // Legal full name used by banks in SPEI/transfers
+  final String
+  bankHolderName; // Legal full name used by banks in SPEI/transfers
 
   const LocalPrefsData({
     this.hideBalances = false,
@@ -216,16 +219,16 @@ class LocalPrefsData {
   }
 
   Map<String, dynamic> toMap() => {
-        'hideBalances': hideBalances,
-        'notificationPrefs': notificationPrefs.toMap(),
-        'categoryBudgets': categoryBudgets,
-        'savingsGoals': savingsGoals.map((g) => g.toMap()).toList(),
-        'creditScores': creditScores.map((c) => c.toMap()).toList(),
-        'dismissedRecurringNames': dismissedRecurringNames,
-        'monthlyCashbackOverrides': monthlyCashbackOverrides,
-        'themeMode': themeMode,
-        'bankHolderName': bankHolderName,
-      };
+    'hideBalances': hideBalances,
+    'notificationPrefs': notificationPrefs.toMap(),
+    'categoryBudgets': categoryBudgets,
+    'savingsGoals': savingsGoals.map((g) => g.toMap()).toList(),
+    'creditScores': creditScores.map((c) => c.toMap()).toList(),
+    'dismissedRecurringNames': dismissedRecurringNames,
+    'monthlyCashbackOverrides': monthlyCashbackOverrides,
+    'themeMode': themeMode,
+    'bankHolderName': bankHolderName,
+  };
 
   factory LocalPrefsData.fromMap(Map<String, dynamic> map) {
     final rawBudgets = map['categoryBudgets'] as Map<String, dynamic>? ?? {};
@@ -237,11 +240,12 @@ class LocalPrefsData {
         .whereType<Map<String, dynamic>>()
         .map(SavingsGoal.fromMap)
         .toList();
-    final scores = (map['creditScores'] as List<dynamic>? ?? const [])
-        .whereType<Map<String, dynamic>>()
-        .map(CreditScoreEntry.fromMap)
-        .toList()
-      ..sort((a, b) => a.date.compareTo(b.date));
+    final scores =
+        (map['creditScores'] as List<dynamic>? ?? const [])
+            .whereType<Map<String, dynamic>>()
+            .map(CreditScoreEntry.fromMap)
+            .toList()
+          ..sort((a, b) => a.date.compareTo(b.date));
     final dismissed =
         (map['dismissedRecurringNames'] as List<dynamic>? ?? const [])
             .map((e) => e.toString().toLowerCase().trim())
@@ -256,8 +260,8 @@ class LocalPrefsData {
     final rawTheme = (map['themeMode'] as String?) ?? 'dark';
     final safeTheme =
         (rawTheme == 'light' || rawTheme == 'system' || rawTheme == 'dark')
-            ? rawTheme
-            : 'dark';
+        ? rawTheme
+        : 'dark';
     final rawHolder = (map['bankHolderName'] as String?)?.trim() ?? '';
 
     return LocalPrefsData(

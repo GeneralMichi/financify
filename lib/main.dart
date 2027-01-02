@@ -13,34 +13,45 @@ Future<void> main() async {
 }
 
 class FinancifyApp extends StatelessWidget {
-  const FinancifyApp({super.key});
+  final FinanceProvider? provider;
+
+  const FinancifyApp({super.key, this.provider});
 
   @override
   Widget build(BuildContext context) {
-    return ChangeNotifierProvider(
+    final app = Builder(
+      builder: (ctx) {
+        final mode = ctx.select<FinanceProvider, ThemeMode>((p) => p.themeMode);
+        return MaterialApp(
+          title: 'Financify',
+          debugShowCheckedModeBanner: false,
+          theme: AppTheme.lightTheme,
+          darkTheme: AppTheme.darkTheme,
+          themeMode: mode,
+          navigatorObservers: [_UnfocusOnNavigateObserver()],
+          builder: (context, child) {
+            final dark = Theme.of(context).brightness == Brightness.dark;
+            AppColors.isDark = dark;
+            return KeyedSubtree(
+              key: ValueKey('theme_${dark ? 'dark' : 'light'}'),
+              child: child ?? const SizedBox.shrink(),
+            );
+          },
+          home: const _RootGate(),
+        );
+      },
+    );
+
+    if (provider != null) {
+      return ChangeNotifierProvider<FinanceProvider>.value(
+        value: provider!,
+        child: app,
+      );
+    }
+
+    return ChangeNotifierProvider<FinanceProvider>(
       create: (_) => FinanceProvider()..initialize(),
-      child: Builder(
-        builder: (ctx) {
-          final mode = ctx.select<FinanceProvider, ThemeMode>((p) => p.themeMode);
-          return MaterialApp(
-            title: 'Financify',
-            debugShowCheckedModeBanner: false,
-            theme: AppTheme.lightTheme,
-            darkTheme: AppTheme.darkTheme,
-            themeMode: mode,
-            navigatorObservers: [_UnfocusOnNavigateObserver()],
-            builder: (context, child) {
-              final dark = Theme.of(context).brightness == Brightness.dark;
-              AppColors.isDark = dark;
-              return KeyedSubtree(
-                key: ValueKey('theme_${dark ? 'dark' : 'light'}'),
-                child: child ?? const SizedBox.shrink(),
-              );
-            },
-            home: const _RootGate(),
-          );
-        },
-      ),
+      child: app,
     );
   }
 }

@@ -64,241 +64,20 @@ class _CreditBureauScreenState extends State<CreditBureauScreen> {
 
   Future<void> _showScoreFormSheet({ZenfiScanResult? prefill}) async {
     final provider = context.read<FinanceProvider>();
-    final scoreCtrl = TextEditingController(
-      text: prefill?.score?.toString() ?? '',
-    );
-    final utilCtrl = TextEditingController(
-      text: prefill?.utilizationPct != null
-          ? prefill!.utilizationPct!.toStringAsFixed(1)
-          : '',
-    );
-    final onTimeCtrl = TextEditingController(
-      text: prefill?.onTimePct != null
-          ? prefill!.onTimePct!.toStringAsFixed(1)
-          : '',
-    );
-    final inqCtrl = TextEditingController(
-      text: prefill?.inquiries?.toString() ?? '',
-    );
-    final updateDayCtrl = TextEditingController(
-      text: prefill?.nextUpdateDate != null
-          ? prefill!.nextUpdateDate!.day.toString()
-          : provider.notificationPrefs.zenfiUpdateDay.toString(),
-    );
-    String source = 'Zenfi';
-    bool scheduleReminder = true;
-
-    await showModalBottomSheet<void>(
+    final savedMessage = await showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
       backgroundColor: AppColors.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setModalState) {
-          final bottomInset = MediaQuery.of(ctx).viewInsets.bottom;
-          return Padding(
-            padding: EdgeInsets.fromLTRB(20, 20, 20, bottomInset + 20),
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    prefill != null
-                        ? 'Confirmar lectura de Zenfi / Buró'
-                        : 'Registrar Score de Buró',
-                    style: TextStyle(
-                      color: AppColors.textPrimary,
-                      fontSize: 18,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  if (prefill != null) ...[
-                    const SizedBox(height: 4),
-                    Text(
-                      prefill.score != null
-                          ? 'Detectamos tu score (${prefill.score} pts). Verifica los datos antes de guardar.'
-                          : 'No detectamos el score exacto en la captura; ingrésalo aquí.',
-                      style: TextStyle(
-                        color: AppColors.textSecondary,
-                        fontSize: 12,
-                      ),
-                    ),
-                  ],
-                  const SizedBox(height: 14),
-                  TextField(
-                    controller: scoreCtrl,
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(
-                      labelText: 'Score de Buró (300 - 850)',
-                      hintText: 'Ej. 695',
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: utilCtrl,
-                          keyboardType: const TextInputType.numberWithOptions(
-                            decimal: true,
-                          ),
-                          decoration: const InputDecoration(
-                            labelText: 'Uso de crédito (%)',
-                            hintText: 'Ej. 28',
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: TextField(
-                          controller: onTimeCtrl,
-                          keyboardType: const TextInputType.numberWithOptions(
-                            decimal: true,
-                          ),
-                          decoration: const InputDecoration(
-                            labelText: 'Puntualidad (%)',
-                            hintText: 'Ej. 100',
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: inqCtrl,
-                          keyboardType: TextInputType.number,
-                          decoration: const InputDecoration(
-                            labelText: 'Consultas recientes',
-                            hintText: 'Ej. 2',
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: TextField(
-                          controller: updateDayCtrl,
-                          keyboardType: TextInputType.number,
-                          decoration: const InputDecoration(
-                            labelText: 'Día de actualización',
-                            hintText: '1 - 28',
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  DropdownButtonFormField<String>(
-                    initialValue: source,
-                    decoration: const InputDecoration(labelText: 'Fuente'),
-                    items: const [
-                      DropdownMenuItem(value: 'Zenfi', child: Text('Zenfi')),
-                      DropdownMenuItem(
-                        value: 'Buró Especial',
-                        child: Text('Reporte de Crédito Especial (Buró)'),
-                      ),
-                      DropdownMenuItem(value: 'Manual', child: Text('Manual')),
-                    ],
-                    onChanged: (v) {
-                      if (v != null) setModalState(() => source = v);
-                    },
-                  ),
-                  const SizedBox(height: 8),
-                  CheckboxListTile(
-                    value: scheduleReminder,
-                    contentPadding: EdgeInsets.zero,
-                    controlAffinity: ListTileControlAffinity.leading,
-                    activeColor: AppColors.primary,
-                    title: Text(
-                      'Recordarme mensualmente actualizar mi Buró ese día',
-                      style: TextStyle(
-                        color: AppColors.textPrimary,
-                        fontSize: 13,
-                      ),
-                    ),
-                    onChanged: (v) =>
-                        setModalState(() => scheduleReminder = v ?? true),
-                  ),
-                  const SizedBox(height: 12),
-                  ElevatedButton(
-                    onPressed: () async {
-                      final parsedScore = int.tryParse(scoreCtrl.text.trim());
-                      if (parsedScore == null ||
-                          parsedScore < 300 ||
-                          parsedScore > 850) {
-                        ScaffoldMessenger.of(ctx).showSnackBar(
-                          const SnackBar(
-                            content: Text(
-                              'Ingresa un score válido entre 300 y 850.',
-                            ),
-                          ),
-                        );
-                        return;
-                      }
-                      final updateDay =
-                          (int.tryParse(updateDayCtrl.text.trim()) ?? 1).clamp(
-                            1,
-                            28,
-                          );
-                      DateTime? nextUpdate = prefill?.nextUpdateDate;
-                      if (nextUpdate == null) {
-                        final now = DateTime.now();
-                        nextUpdate = DateTime(
-                          now.year,
-                          now.month + 1,
-                          updateDay,
-                        );
-                      }
-
-                      await provider.addCreditScoreEntry(
-                        CreditScoreEntry(
-                          id: const Uuid().v4(),
-                          date: DateTime.now(),
-                          score: parsedScore,
-                          utilizationPct: double.tryParse(utilCtrl.text.trim()),
-                          onTimePct: double.tryParse(onTimeCtrl.text.trim()),
-                          inquiries: int.tryParse(inqCtrl.text.trim()),
-                          nextUpdateDate: nextUpdate,
-                          source: source,
-                        ),
-                      );
-
-                      if (scheduleReminder) {
-                        await provider.updateNotificationPrefs(
-                          provider.notificationPrefs.copyWith(
-                            zenfiReminderEnabled: true,
-                            zenfiUpdateDay: nextUpdate.day.clamp(1, 28),
-                          ),
-                        );
-                      }
-
-                      if (ctx.mounted) Navigator.pop(ctx);
-                      if (mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text(
-                              scheduleReminder
-                                  ? 'Score guardado ($parsedScore pts) y recordatorio programado el día ${nextUpdate.day}.'
-                                  : 'Score guardado ($parsedScore pts).',
-                            ),
-                          ),
-                        );
-                      }
-                    },
-                    child: const Text('Guardar registro'),
-                  ),
-                ],
-              ),
-            ),
-          );
-        },
-      ),
+      builder: (_) =>
+          _CreditScoreFormSheet(provider: provider, prefill: prefill),
     );
+    if (savedMessage != null && mounted) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(savedMessage)));
+    }
   }
 
   @override
@@ -353,29 +132,38 @@ class _CreditBureauScreenState extends State<CreditBureauScreen> {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text(
-                            'Último registro (${latest.source})',
-                            style: TextStyle(
-                              color: AppColors.textSecondary,
-                              fontSize: 12,
+                          Expanded(
+                            child: Text(
+                              'Último registro (${latest.source})',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: AppColors.textSecondary,
+                                fontSize: 12,
+                              ),
                             ),
                           ),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 4,
-                            ),
-                            decoration: BoxDecoration(
-                              color: _scoreColor(latest.score)
-                                  .withValues(alpha: 0.16),
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            child: Text(
-                              latest.ratingLabel,
-                              style: TextStyle(
-                                color: _scoreColor(latest.score),
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700,
+                          const SizedBox(width: 8),
+                          Flexible(
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: _scoreColor(latest.score)
+                                    .withValues(alpha: 0.16),
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: Text(
+                                latest.ratingLabel,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: _scoreColor(latest.score),
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                ),
                               ),
                             ),
                           ),
@@ -409,25 +197,32 @@ class _CreditBureauScreenState extends State<CreditBureauScreen> {
                       ),
                       const SizedBox(height: 14),
                       Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceAround,
                         children: [
-                          _MetricPill(
-                            label: 'Uso crédito',
-                            value: latest.utilizationPct != null
-                                ? '${latest.utilizationPct!.toStringAsFixed(0)}%'
-                                : '—',
+                          Expanded(
+                            child: _MetricPill(
+                              label: 'Uso crédito',
+                              value: latest.utilizationPct != null
+                                  ? '${latest.utilizationPct!.toStringAsFixed(0)}%'
+                                  : '—',
+                            ),
                           ),
-                          _MetricPill(
-                            label: 'Puntualidad',
-                            value: latest.onTimePct != null
-                                ? '${latest.onTimePct!.toStringAsFixed(0)}%'
-                                : '—',
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: _MetricPill(
+                              label: 'Puntualidad',
+                              value: latest.onTimePct != null
+                                  ? '${latest.onTimePct!.toStringAsFixed(0)}%'
+                                  : '—',
+                            ),
                           ),
-                          _MetricPill(
-                            label: 'Consultas',
-                            value: latest.inquiries != null
-                                ? '${latest.inquiries}'
-                                : '—',
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: _MetricPill(
+                              label: 'Consultas',
+                              value: latest.inquiries != null
+                                  ? '${latest.inquiries}'
+                                  : '—',
+                            ),
                           ),
                         ],
                       ),
@@ -554,50 +349,81 @@ class _CreditBureauScreenState extends State<CreditBureauScreen> {
             ),
             const SizedBox(height: 8),
             ...entries.reversed.map(
-              (e) => Container(
-                margin: const EdgeInsets.only(bottom: 8),
-                decoration: BoxDecoration(
+              (e) => Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Material(
                   color: AppColors.surface,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: AppColors.border),
-                ),
-                child: ListTile(
-                  leading: CircleAvatar(
-                    backgroundColor: _scoreColor(e.score)
-                        .withValues(alpha: 0.16),
-                    child: Text(
-                      '${e.score}',
-                      style: TextStyle(
-                        color: _scoreColor(e.score),
-                        fontSize: 12,
-                        fontWeight: FontWeight.w800,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    side: BorderSide(color: AppColors.border),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: ListTile(
+                    leading: CircleAvatar(
+                      backgroundColor: _scoreColor(e.score)
+                          .withValues(alpha: 0.16),
+                      child: Text(
+                        '${e.score}',
+                        style: TextStyle(
+                          color: _scoreColor(e.score),
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
+                        ),
                       ),
                     ),
-                  ),
-                  title: Text(
-                    '${e.ratingLabel} • ${e.source}',
-                    style: TextStyle(
-                      color: AppColors.textPrimary,
-                      fontWeight: FontWeight.w600,
-                      fontSize: 14,
+                    title: Text(
+                      '${e.ratingLabel} • ${e.source}',
+                      style: TextStyle(
+                        color: AppColors.textPrimary,
+                        fontWeight: FontWeight.w600,
+                        fontSize: 14,
+                      ),
                     ),
-                  ),
-                  subtitle: Text(
-                    '${Formatters.shortDate(e.date)}'
-                    '${e.utilizationPct != null ? ' • Uso ${e.utilizationPct!.toStringAsFixed(0)}%' : ''}'
-                    '${e.onTimePct != null ? ' • Punt. ${e.onTimePct!.toStringAsFixed(0)}%' : ''}',
-                    style: TextStyle(
-                      color: AppColors.textSecondary,
-                      fontSize: 12,
+                    subtitle: Text(
+                      '${Formatters.shortDate(e.date)}'
+                      '${e.utilizationPct != null ? ' • Uso ${e.utilizationPct!.toStringAsFixed(0)}%' : ''}'
+                      '${e.onTimePct != null ? ' • Punt. ${e.onTimePct!.toStringAsFixed(0)}%' : ''}',
+                      style: TextStyle(
+                        color: AppColors.textSecondary,
+                        fontSize: 12,
+                      ),
                     ),
-                  ),
-                  trailing: IconButton(
-                    icon: Icon(
-                      Icons.delete_outline_rounded,
-                      color: AppColors.textMuted,
-                      size: 20,
+                    trailing: IconButton(
+                      icon: Icon(
+                        Icons.delete_outline_rounded,
+                        color: AppColors.textMuted,
+                        size: 20,
+                      ),
+                      onPressed: () async {
+                        final ok = await showDialog<bool>(
+                          context: context,
+                          builder: (ctx) => AlertDialog(
+                            backgroundColor: AppColors.surface,
+                            title: const Text('Eliminar registro'),
+                            content: Text(
+                              '¿Eliminar el registro de score ${e.score} pts (${Formatters.shortDate(e.date)})?',
+                            ),
+                            actions: [
+                              TextButton(
+                                onPressed: () => Navigator.pop(ctx, false),
+                                child: const Text('Cancelar'),
+                              ),
+                              ElevatedButton(
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: AppColors.red,
+                                  foregroundColor: Colors.white,
+                                ),
+                                onPressed: () => Navigator.pop(ctx, true),
+                                child: const Text('Eliminar'),
+                              ),
+                            ],
+                          ),
+                        );
+                        if (ok == true) {
+                          await provider.deleteCreditScoreEntry(e.id);
+                        }
+                      },
                     ),
-                    onPressed: () => provider.deleteCreditScoreEntry(e.id),
                   ),
                 ),
               ),
@@ -639,6 +465,263 @@ class _CreditBureauScreenState extends State<CreditBureauScreen> {
   }
 }
 
+class _CreditScoreFormSheet extends StatefulWidget {
+  final FinanceProvider provider;
+  final ZenfiScanResult? prefill;
+
+  const _CreditScoreFormSheet({required this.provider, this.prefill});
+
+  @override
+  State<_CreditScoreFormSheet> createState() => _CreditScoreFormSheetState();
+}
+
+class _CreditScoreFormSheetState extends State<_CreditScoreFormSheet> {
+  late final TextEditingController _scoreCtrl;
+  late final TextEditingController _utilCtrl;
+  late final TextEditingController _onTimeCtrl;
+  late final TextEditingController _inqCtrl;
+  late final TextEditingController _updateDayCtrl;
+  String _source = 'Zenfi';
+  bool _scheduleReminder = true;
+
+  @override
+  void initState() {
+    super.initState();
+    final prefill = widget.prefill;
+    _scoreCtrl = TextEditingController(text: prefill?.score?.toString() ?? '');
+    _utilCtrl = TextEditingController(
+      text: prefill?.utilizationPct != null
+          ? prefill!.utilizationPct!.toStringAsFixed(1)
+          : '',
+    );
+    _onTimeCtrl = TextEditingController(
+      text: prefill?.onTimePct != null
+          ? prefill!.onTimePct!.toStringAsFixed(1)
+          : '',
+    );
+    _inqCtrl = TextEditingController(
+      text: prefill?.inquiries?.toString() ?? '',
+    );
+    _updateDayCtrl = TextEditingController(
+      text: prefill?.nextUpdateDate != null
+          ? prefill!.nextUpdateDate!.day.toString()
+          : widget.provider.notificationPrefs.zenfiUpdateDay.toString(),
+    );
+  }
+
+  @override
+  void dispose() {
+    _scoreCtrl.dispose();
+    _utilCtrl.dispose();
+    _onTimeCtrl.dispose();
+    _inqCtrl.dispose();
+    _updateDayCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final prefill = widget.prefill;
+    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(20, 20, 20, bottomInset + 20),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              prefill != null
+                  ? 'Confirmar lectura de Zenfi / Buró'
+                  : 'Registrar Score de Buró',
+              style: TextStyle(
+                color: AppColors.textPrimary,
+                fontSize: 18,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            if (prefill != null) ...[
+              const SizedBox(height: 4),
+              Text(
+                prefill.score != null
+                    ? 'Detectamos tu score (${prefill.score} pts). Verifica los datos antes de guardar.'
+                    : 'No detectamos el score exacto en la captura; ingrésalo aquí.',
+                style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
+              ),
+            ],
+            const SizedBox(height: 14),
+            TextField(
+              controller: _scoreCtrl,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(
+                labelText: 'Score de Buró (300 - 850)',
+                hintText: 'Ej. 695',
+              ),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _utilCtrl,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    decoration: const InputDecoration(
+                      labelText: 'Uso de crédito (%)',
+                      hintText: 'Ej. 28',
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: TextField(
+                    controller: _onTimeCtrl,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    decoration: const InputDecoration(
+                      labelText: 'Puntualidad (%)',
+                      hintText: 'Ej. 100',
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _inqCtrl,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(
+                      labelText: 'Consultas recientes',
+                      hintText: 'Ej. 2',
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: TextField(
+                    controller: _updateDayCtrl,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(
+                      labelText: 'Día de actualización',
+                      hintText: '1 - 28',
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            DropdownButtonFormField<String>(
+              isExpanded: true,
+              initialValue: _source,
+              decoration: const InputDecoration(labelText: 'Fuente'),
+              items: const [
+                DropdownMenuItem(
+                  value: 'Zenfi',
+                  child: Text(
+                    'Zenfi',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                DropdownMenuItem(
+                  value: 'Buró Especial',
+                  child: Text(
+                    'Reporte de Crédito Especial (Buró)',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                DropdownMenuItem(
+                  value: 'Manual',
+                  child: Text(
+                    'Manual',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
+              onChanged: (v) {
+                if (v != null) setState(() => _source = v);
+              },
+            ),
+            const SizedBox(height: 8),
+            CheckboxListTile(
+              value: _scheduleReminder,
+              contentPadding: EdgeInsets.zero,
+              controlAffinity: ListTileControlAffinity.leading,
+              activeColor: AppColors.primary,
+              title: Text(
+                'Recordarme mensualmente actualizar mi Buró ese día',
+                style: TextStyle(color: AppColors.textPrimary, fontSize: 13),
+              ),
+              onChanged: (v) => setState(() => _scheduleReminder = v ?? true),
+            ),
+            const SizedBox(height: 12),
+            ElevatedButton(
+              onPressed: () async {
+                final parsedScore = int.tryParse(_scoreCtrl.text.trim());
+                if (parsedScore == null ||
+                    parsedScore < 300 ||
+                    parsedScore > 850) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Ingresa un score válido entre 300 y 850.'),
+                    ),
+                  );
+                  return;
+                }
+                final updateDay =
+                    (int.tryParse(_updateDayCtrl.text.trim()) ?? 1).clamp(
+                      1,
+                      28,
+                    );
+                DateTime? nextUpdate = prefill?.nextUpdateDate;
+                if (nextUpdate == null) {
+                  final now = DateTime.now();
+                  nextUpdate = DateTime(now.year, now.month + 1, updateDay);
+                }
+
+                await widget.provider.addCreditScoreEntry(
+                  CreditScoreEntry(
+                    id: const Uuid().v4(),
+                    date: DateTime.now(),
+                    score: parsedScore,
+                    utilizationPct: double.tryParse(_utilCtrl.text.trim()),
+                    onTimePct: double.tryParse(_onTimeCtrl.text.trim()),
+                    inquiries: int.tryParse(_inqCtrl.text.trim()),
+                    nextUpdateDate: nextUpdate,
+                    source: _source,
+                  ),
+                );
+
+                if (_scheduleReminder) {
+                  await widget.provider.updateNotificationPrefs(
+                    widget.provider.notificationPrefs.copyWith(
+                      zenfiReminderEnabled: true,
+                      zenfiUpdateDay: nextUpdate.day.clamp(1, 28),
+                    ),
+                  );
+                }
+
+                final message = _scheduleReminder
+                    ? 'Score guardado ($parsedScore pts) y recordatorio programado el día ${nextUpdate.day}.'
+                    : 'Score guardado ($parsedScore pts).';
+                if (context.mounted) Navigator.pop(context, message);
+              },
+              child: const Text('Guardar registro'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _MetricPill extends StatelessWidget {
   final String label;
   final String value;
@@ -651,6 +734,8 @@ class _MetricPill extends StatelessWidget {
       children: [
         Text(
           value,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           style: TextStyle(
             color: AppColors.textPrimary,
             fontWeight: FontWeight.w700,
@@ -659,6 +744,8 @@ class _MetricPill extends StatelessWidget {
         ),
         Text(
           label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           style: TextStyle(color: AppColors.textSecondary, fontSize: 11),
         ),
       ],

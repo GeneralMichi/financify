@@ -153,12 +153,17 @@ class _MonthlyAnalysisScreenState extends State<MonthlyAnalysisScreen> {
                           _selectedDay = null;
                         }),
                       ),
-                      Text(
-                        Formatters.monthYear(_displayedMonth),
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.textPrimary,
+                      Expanded(
+                        child: Text(
+                          Formatters.monthYear(_displayedMonth),
+                          textAlign: TextAlign.center,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.textPrimary,
+                          ),
                         ),
                       ),
                       IconButton(
@@ -367,23 +372,35 @@ class _MonthlyAnalysisScreenState extends State<MonthlyAnalysisScreen> {
 
             const SizedBox(height: 18),
             Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  _selectedDay == null
-                      ? 'Movimientos del mes (${selectedDayTxs.length})'
-                      : 'Movimientos del día $_selectedDay',
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textPrimary,
+                Expanded(
+                  child: Text(
+                    _selectedDay == null
+                        ? 'Movimientos del mes (${selectedDayTxs.length})'
+                        : 'Movimientos del día $_selectedDay',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textPrimary,
+                    ),
                   ),
                 ),
-                if (_selectedDay != null)
-                  TextButton(
-                    onPressed: () => setState(() => _selectedDay = null),
-                    child: const Text('Ver todo el mes'),
+                if (_selectedDay != null) ...[
+                  const SizedBox(width: 8),
+                  Flexible(
+                    flex: 0,
+                    child: TextButton(
+                      onPressed: () => setState(() => _selectedDay = null),
+                      child: const Text(
+                        'Ver todo el mes',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
                   ),
+                ],
               ],
             ),
             ...selectedDayTxs.map(

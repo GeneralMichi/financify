@@ -15,8 +15,15 @@ class Formatters {
 
   static String mxn(double value) => _mxn.format(value);
 
+  static final RegExp _currencyPattern = RegExp(
+    r'[+-]?\$\s*[+-]?\d[\d,]*(?:\.\d+)?',
+  );
+
   static String mxnMaybeHidden(double value, bool hidden) =>
       hidden ? '••••••' : _mxn.format(value);
+
+  static String maskAmounts(String text, bool hidden) =>
+      hidden ? text.replaceAll(_currencyPattern, '••••••') : text;
 
   static String formatBytes(int bytes) {
     if (bytes < 1024) return '$bytes B';

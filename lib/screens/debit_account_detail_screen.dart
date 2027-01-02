@@ -9,6 +9,7 @@ import '../widgets/account_card_widget.dart';
 import '../widgets/account_form_sheet.dart';
 import '../widgets/formatters.dart';
 import '../widgets/statement_import_sheet.dart';
+import '../widgets/text_controller_scope.dart';
 import '../widgets/transaction_filter_list.dart';
 import '../widgets/transaction_form_sheet.dart';
 import 'investment_detail_screen.dart';
@@ -244,64 +245,71 @@ class DebitAccountDetailScreen extends StatelessWidget {
                               ),
                               tooltip: 'Editar puntos / recompensas',
                               onPressed: () async {
-                                final ctrl = TextEditingController(
-                                  text: account.accumulatedRewards
-                                      .toStringAsFixed(isPoints ? 0 : 2),
-                                );
+                                final initialRewards = account
+                                    .accumulatedRewards
+                                    .toStringAsFixed(isPoints ? 0 : 2);
                                 await showDialog<void>(
                                   context: context,
-                                  builder: (ctx) => AlertDialog(
-                                    backgroundColor: AppColors.surface,
-                                    title: Text(
-                                      isRevolut
-                                          ? 'Actualizar RevPoints'
-                                          : 'Actualizar recompensas',
-                                    ),
-                                    content: TextField(
-                                      controller: ctrl,
-                                      keyboardType:
-                                          const TextInputType.numberWithOptions(
-                                            decimal: true,
+                                  builder: (_) => TextControllerScope(
+                                    initialTexts: [initialRewards],
+                                    builder: (ctx, controllers) {
+                                      final ctrl = controllers[0];
+                                      return AlertDialog(
+                                        backgroundColor: AppColors.surface,
+                                        title: Text(
+                                          isRevolut
+                                              ? 'Actualizar RevPoints'
+                                              : 'Actualizar recompensas',
+                                        ),
+                                        content: TextField(
+                                          controller: ctrl,
+                                          keyboardType:
+                                              const TextInputType.numberWithOptions(
+                                                decimal: true,
+                                              ),
+                                          decoration: InputDecoration(
+                                            labelText: isRevolut
+                                                ? 'RevPoints actuales'
+                                                : 'Saldo acumulado',
                                           ),
-                                      decoration: InputDecoration(
-                                        labelText: isRevolut
-                                            ? 'RevPoints actuales'
-                                            : 'Saldo acumulado',
-                                      ),
-                                    ),
-                                    actions: [
-                                      TextButton(
-                                        onPressed: () => Navigator.pop(ctx),
-                                        child: const Text('Cancelar'),
-                                      ),
-                                      ElevatedButton(
-                                        onPressed: () async {
-                                          final val =
-                                              double.tryParse(
-                                                ctrl.text
-                                                    .replaceAll(',', '')
-                                                    .trim(),
-                                              ) ??
-                                              account.accumulatedRewards;
-                                          await provider.saveAccount(
-                                            account.copyWith(
-                                              rewardType: isPoints
-                                                  ? RewardType.points
-                                                  : account.rewardType,
-                                              rewardRate: account.rewardRate > 0
-                                                  ? account.rewardRate
-                                                  : (isRevolut ? 0.5 : 0.0),
-                                              accumulatedRewards: val,
-                                            ),
-                                          );
-                                          if (ctx.mounted) Navigator.pop(ctx);
-                                        },
-                                        child: const Text('Guardar'),
-                                      ),
-                                    ],
+                                        ),
+                                        actions: [
+                                          TextButton(
+                                            onPressed: () => Navigator.pop(ctx),
+                                            child: const Text('Cancelar'),
+                                          ),
+                                          ElevatedButton(
+                                            onPressed: () async {
+                                              final val =
+                                                  double.tryParse(
+                                                    ctrl.text
+                                                        .replaceAll(',', '')
+                                                        .trim(),
+                                                  ) ??
+                                                  account.accumulatedRewards;
+                                              await provider.saveAccount(
+                                                account.copyWith(
+                                                  rewardType: isPoints
+                                                      ? RewardType.points
+                                                      : account.rewardType,
+                                                  rewardRate:
+                                                      account.rewardRate > 0
+                                                      ? account.rewardRate
+                                                      : (isRevolut ? 0.5 : 0.0),
+                                                  accumulatedRewards: val,
+                                                ),
+                                              );
+                                              if (ctx.mounted) {
+                                                Navigator.pop(ctx);
+                                              }
+                                            },
+                                            child: const Text('Guardar'),
+                                          ),
+                                        ],
+                                      );
+                                    },
                                   ),
                                 );
-                                ctrl.dispose();
                               },
                             ),
                           ],
@@ -349,29 +357,40 @@ class DebitAccountDetailScreen extends StatelessWidget {
             // Sub-accounts / Apartados / Cajitas section
             const SizedBox(height: 18),
             Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  subAccounts.isEmpty
-                      ? 'Apartados y Cajitas'
-                      : 'Apartados y Rendimientos (${subAccounts.length})',
-                  style: TextStyle(
-                    fontSize: 15.5,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textPrimary,
+                Expanded(
+                  child: Text(
+                    subAccounts.isEmpty
+                        ? 'Apartados y Cajitas'
+                        : 'Apartados y Rendimientos (${subAccounts.length})',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 15.5,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textPrimary,
+                    ),
                   ),
                 ),
-                TextButton.icon(
-                  onPressed: () => AccountFormSheet.show(
-                    context,
-                    initialParentAccountId: account.id,
-                    initialType:
-                        account.institution.toLowerCase().contains('revolut')
-                        ? AccountType.revolutSavings
-                        : AccountType.savings,
+                const SizedBox(width: 8),
+                Flexible(
+                  flex: 0,
+                  child: TextButton.icon(
+                    onPressed: () => AccountFormSheet.show(
+                      context,
+                      initialParentAccountId: account.id,
+                      initialType:
+                          account.institution.toLowerCase().contains('revolut')
+                          ? AccountType.revolutSavings
+                          : AccountType.savings,
+                    ),
+                    icon: const Icon(Icons.add_rounded, size: 16),
+                    label: const Text(
+                      'Nuevo apartado',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
-                  icon: const Icon(Icons.add_rounded, size: 16),
-                  label: const Text('Nuevo apartado'),
                 ),
               ],
             ),
@@ -419,11 +438,14 @@ class DebitAccountDetailScreen extends StatelessWidget {
                     ),
                     const SizedBox(width: 12),
                     Expanded(
+                      flex: 3,
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
                             'Disponible en cuenta base',
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               color: AppColors.textPrimary,
                               fontWeight: FontWeight.w700,
@@ -432,6 +454,8 @@ class DebitAccountDetailScreen extends StatelessWidget {
                           ),
                           Text(
                             'Saldo libre para gastos y transferencias',
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               color: AppColors.textSecondary.withValues(
                                 alpha: 0.9,
@@ -443,12 +467,20 @@ class DebitAccountDetailScreen extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: 8),
-                    Text(
-                      Formatters.mxnMaybeHidden(account.balance, hidden),
-                      style: TextStyle(
-                        color: AppColors.textPrimary,
-                        fontWeight: FontWeight.w800,
-                        fontSize: 17,
+                    Flexible(
+                      flex: 2,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerRight,
+                        child: Text(
+                          Formatters.mxnMaybeHidden(account.balance, hidden),
+                          maxLines: 1,
+                          style: TextStyle(
+                            color: AppColors.textPrimary,
+                            fontWeight: FontWeight.w800,
+                            fontSize: 17,
+                          ),
+                        ),
                       ),
                     ),
                   ],
@@ -495,6 +527,7 @@ class DebitAccountDetailScreen extends StatelessWidget {
                           ),
                           const SizedBox(width: 12),
                           Expanded(
+                            flex: 3,
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
@@ -512,6 +545,8 @@ class DebitAccountDetailScreen extends StatelessWidget {
                                   sub.annualInterestRate > 0
                                       ? '${sub.annualInterestRate.toStringAsFixed(2)}% anual • ~${Formatters.mxnMaybeHidden(sub.estimatedMonthlyYield, hidden)}/mes'
                                       : sub.type.label,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
                                     color: AppColors.textSecondary,
                                     fontSize: 11.5,
@@ -521,12 +556,20 @@ class DebitAccountDetailScreen extends StatelessWidget {
                             ),
                           ),
                           const SizedBox(width: 8),
-                          Text(
-                            Formatters.mxnMaybeHidden(sub.balance, hidden),
-                            style: TextStyle(
-                              color: AppColors.green,
-                              fontWeight: FontWeight.w800,
-                              fontSize: 14.5,
+                          Flexible(
+                            flex: 2,
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerRight,
+                              child: Text(
+                                Formatters.mxnMaybeHidden(sub.balance, hidden),
+                                maxLines: 1,
+                                style: TextStyle(
+                                  color: AppColors.green,
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 14.5,
+                                ),
+                              ),
                             ),
                           ),
                           const SizedBox(width: 4),
@@ -545,21 +588,30 @@ class DebitAccountDetailScreen extends StatelessWidget {
 
             const SizedBox(height: 18),
             Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  'Movimientos de la cuenta',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textPrimary,
+                Expanded(
+                  child: Text(
+                    'Movimientos de la cuenta',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textPrimary,
+                    ),
                   ),
                 ),
-                Text(
-                  'Toca para editar',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: AppColors.textSecondary.withValues(alpha: 0.8),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    'Toca para editar',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.end,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: AppColors.textSecondary.withValues(alpha: 0.8),
+                    ),
                   ),
                 ),
               ],

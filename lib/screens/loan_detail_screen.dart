@@ -9,6 +9,7 @@ import '../widgets/account_form_sheet.dart';
 import '../widgets/bank_emblem.dart';
 import '../widgets/formatters.dart';
 import '../widgets/statement_import_sheet.dart';
+import '../widgets/text_controller_scope.dart';
 import '../widgets/transaction_filter_list.dart';
 import '../widgets/transaction_form_sheet.dart';
 
@@ -25,9 +26,7 @@ class LoanDetailScreen extends StatelessWidget {
     final defaultPay = loan.minimumPayment > 0
         ? loan.minimumPayment
         : (loan.balance > 0 ? loan.balance : 0.0);
-    final amountCtrl = TextEditingController(
-      text: defaultPay > 0 ? defaultPay.toStringAsFixed(2) : '',
-    );
+    final initialAmount = defaultPay > 0 ? defaultPay.toStringAsFixed(2) : '';
     final debitAccounts = provider.accounts
         .where((a) => !a.type.isDebt)
         .toList();
@@ -37,79 +36,97 @@ class LoanDetailScreen extends StatelessWidget {
 
     await showDialog<void>(
       context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDlgState) => AlertDialog(
-          backgroundColor: AppColors.surface,
-          title: Text('Registrar pago a ${loan.name}'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              TextField(
-                controller: amountCtrl,
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
-                ),
-                decoration: const InputDecoration(
-                  labelText: 'Monto pagado (MXN)',
-                  prefixText: '\$ ',
-                ),
-              ),
-              if (debitAccounts.isNotEmpty) ...[
-                const SizedBox(height: 12),
-                DropdownButtonFormField<String?>(
-                  initialValue: sourceAccountId,
-                  decoration: const InputDecoration(
-                    labelText: 'Descontar de cuenta (opcional)',
-                  ),
-                  dropdownColor: AppColors.surfaceElevated,
-                  items: [
-                    const DropdownMenuItem<String?>(
-                      value: null,
-                      child: Text('No descontar de otra cuenta'),
+      builder: (_) => TextControllerScope(
+        initialTexts: [initialAmount],
+        builder: (ctx, controllers) {
+          final amountCtrl = controllers[0];
+          return StatefulBuilder(
+            builder: (ctx, setDlgState) => AlertDialog(
+              backgroundColor: AppColors.surface,
+              title: Text('Registrar pago a ${loan.name}'),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  TextField(
+                    controller: amountCtrl,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
                     ),
-                    ...debitAccounts.map(
-                      (a) => DropdownMenuItem<String?>(
-                        value: a.id,
-                        child: Text(
-                          '${a.name} (${Formatters.mxn(a.balance)})',
-                          overflow: TextOverflow.ellipsis,
-                        ),
+                    decoration: const InputDecoration(
+                      labelText: 'Monto pagado (MXN)',
+                      prefixText: '\$ ',
+                    ),
+                  ),
+                  if (debitAccounts.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    DropdownButtonFormField<String?>(
+                      isExpanded: true,
+                      initialValue: sourceAccountId,
+                      decoration: const InputDecoration(
+                        labelText: 'Descontar de cuenta (opcional)',
                       ),
+                      dropdownColor: AppColors.surfaceElevated,
+                      items: [
+                        const DropdownMenuItem<String?>(
+                          value: null,
+                          child: Text(
+                            'No descontar de otra cuenta',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        ...debitAccounts.map(
+                          (a) => DropdownMenuItem<String?>(
+                            value: a.id,
+                            child: Text(
+                              '${a.name} (${Formatters.mxnMaybeHidden(a.balance, provider.hideBalances)})',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ),
+                      ],
+                      onChanged: (v) => setDlgState(() => sourceAccountId = v),
                     ),
                   ],
-                  onChanged: (v) => setDlgState(() => sourceAccountId = v),
+                ],
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  child: const Text('Cancelar'),
+                ),
+                ElevatedButton(
+                  onPressed: () async {
+                    final amount =
+                        double.tryParse(
+                          amountCtrl.text.replaceAll(',', '').trim(),
+                        ) ??
+                        0.0;
+                    if (amount <= 0) {
+                      ScaffoldMessenger.of(ctx).showSnackBar(
+                        const SnackBar(
+                          content: Text('Ingresa un monto mayor a \$0.'),
+                        ),
+                      );
+                      return;
+                    }
+                    await provider.registerCreditCardPayment(
+                      card: loan,
+                      amount: amount,
+                      sourceAccountId: sourceAccountId,
+                    );
+                    if (ctx.mounted) Navigator.pop(ctx);
+                  },
+                  child: const Text('Registrar pago'),
                 ),
               ],
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('Cancelar'),
             ),
-            ElevatedButton(
-              onPressed: () async {
-                final amount =
-                    double.tryParse(
-                      amountCtrl.text.replaceAll(',', '').trim(),
-                    ) ??
-                    0.0;
-                if (amount <= 0) return;
-                await provider.registerCreditCardPayment(
-                  card: loan,
-                  amount: amount,
-                  sourceAccountId: sourceAccountId,
-                );
-                if (ctx.mounted) Navigator.pop(ctx);
-              },
-              child: const Text('Registrar pago'),
-            ),
-          ],
-        ),
+          );
+        },
       ),
     );
-    amountCtrl.dispose();
   }
 
   @override
@@ -313,17 +330,22 @@ class LoanDetailScreen extends StatelessWidget {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(
-                        installment > 0
-                            ? 'Cuota (${loan.paymentFrequency.shortSuffix}): ${Formatters.mxnMaybeHidden(installment, hide)}'
-                            : loan.paymentScheduleShortLabel,
-                        style: TextStyle(
-                          color: Colors.white.withValues(alpha: 0.9),
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w600,
+                      Flexible(
+                        child: Text(
+                          installment > 0
+                              ? 'Cuota (${loan.paymentFrequency.shortSuffix}): ${Formatters.mxnMaybeHidden(installment, hide)}'
+                              : loan.paymentScheduleShortLabel,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: Colors.white.withValues(alpha: 0.9),
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ),
-                      if (originalAmount > 0)
+                      if (originalAmount > 0) ...[
+                        const SizedBox(width: 8),
                         Text(
                           '${(paidProgress * 100).round()}% liquidado',
                           style: const TextStyle(
@@ -332,6 +354,7 @@ class LoanDetailScreen extends StatelessWidget {
                             fontWeight: FontWeight.w700,
                           ),
                         ),
+                      ],
                     ],
                   ),
                 ],
@@ -353,20 +376,30 @@ class LoanDetailScreen extends StatelessWidget {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text(
-                          'Progreso de liquidación',
-                          style: TextStyle(
-                            color: AppColors.textPrimary,
-                            fontWeight: FontWeight.w700,
-                            fontSize: 14,
+                        Expanded(
+                          child: Text(
+                            'Progreso de liquidación',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: AppColors.textPrimary,
+                              fontWeight: FontWeight.w700,
+                              fontSize: 14,
+                            ),
                           ),
                         ),
-                        Text(
-                          '${(paidProgress * 100).toStringAsFixed(0)}% pagado',
-                          style: TextStyle(
-                            color: AppColors.green,
-                            fontWeight: FontWeight.w700,
-                            fontSize: 13,
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: Text(
+                            '${(paidProgress * 100).toStringAsFixed(0)}% pagado',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.end,
+                            style: TextStyle(
+                              color: AppColors.green,
+                              fontWeight: FontWeight.w700,
+                              fontSize: 13,
+                            ),
                           ),
                         ),
                       ],
@@ -383,25 +416,33 @@ class LoanDetailScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 12),
                     Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        _LoanMetric(
-                          label: 'Monto original',
-                          value: Formatters.mxnMaybeHidden(
-                            originalAmount,
-                            hide,
+                        Expanded(
+                          child: _LoanMetric(
+                            label: 'Monto original',
+                            value: Formatters.mxnMaybeHidden(
+                              originalAmount,
+                              hide,
+                            ),
+                            color: AppColors.textPrimary,
                           ),
-                          color: AppColors.textPrimary,
                         ),
-                        _LoanMetric(
-                          label: 'Pagado',
-                          value: Formatters.mxnMaybeHidden(paidAmount, hide),
-                          color: AppColors.green,
+                        Expanded(
+                          child: _LoanMetric(
+                            label: 'Pagado',
+                            value: Formatters.mxnMaybeHidden(paidAmount, hide),
+                            color: AppColors.green,
+                          ),
                         ),
-                        _LoanMetric(
-                          label: 'Por pagar',
-                          value: Formatters.mxnMaybeHidden(loan.balance, hide),
-                          color: AppColors.red,
+                        Expanded(
+                          child: _LoanMetric(
+                            label: 'Por pagar',
+                            value: Formatters.mxnMaybeHidden(
+                              loan.balance,
+                              hide,
+                            ),
+                            color: AppColors.textPrimary,
+                          ),
                         ),
                       ],
                     ),
@@ -490,21 +531,30 @@ class LoanDetailScreen extends StatelessWidget {
 
             const SizedBox(height: 18),
             Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  'Pagos y movimientos',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textPrimary,
+                Expanded(
+                  child: Text(
+                    'Pagos y movimientos',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textPrimary,
+                    ),
                   ),
                 ),
-                Text(
-                  'Toca para corregir o eliminar',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: AppColors.textSecondary,
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    'Toca para corregir o eliminar',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.end,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: AppColors.textSecondary,
+                    ),
                   ),
                 ),
               ],
@@ -568,16 +618,26 @@ class _LoanRow extends StatelessWidget {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(
-          label,
-          style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
+        Expanded(
+          child: Text(
+            label,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
+          ),
         ),
-        Text(
-          value,
-          style: TextStyle(
-            color: valueColor ?? AppColors.textPrimary,
-            fontWeight: FontWeight.w700,
-            fontSize: 14,
+        const SizedBox(width: 8),
+        Flexible(
+          child: Text(
+            value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.end,
+            style: TextStyle(
+              color: valueColor ?? AppColors.textPrimary,
+              fontWeight: FontWeight.w700,
+              fontSize: 14,
+            ),
           ),
         ),
       ],

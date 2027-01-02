@@ -55,7 +55,7 @@ class BankNotificationParser {
   };
 
   static final RegExp _amountRegex = RegExp(
-    r'(?:MXN|MX\$|\$)\s?([0-9]{1,3}(?:,[0-9]{3})*(?:\.[0-9]{1,2})?|[0-9]+(?:\.[0-9]{1,2})?)',
+    r'(?:MXN|MX\$|\$)\s?([0-9]{1,3}(?:,[0-9]{3})+(?:\.[0-9]{1,2})?|[0-9]+(?:\.[0-9]{1,2})?)',
     caseSensitive: false,
   );
 
@@ -148,6 +148,14 @@ class BankNotificationParser {
     ])) {
       type = TransactionType.interestYield;
     } else if (_containsAny(lower, [
+      'pago a tu tarjeta',
+      'pago recibido a tarjeta',
+      'pago de tarjeta',
+      'abono a tu tarjeta',
+      'abono a tarjeta',
+    ])) {
+      type = TransactionType.creditPayment;
+    } else if (_containsAny(lower, [
       'recibiste',
       'te envió un pago',
       'te envio un pago',
@@ -163,12 +171,6 @@ class BankNotificationParser {
       'cashback recibido',
     ])) {
       type = TransactionType.income;
-    } else if (_containsAny(lower, [
-      'pago a tu tarjeta',
-      'pago recibido a tarjeta',
-      'pago de tarjeta',
-    ])) {
-      type = TransactionType.creditPayment;
     } else if (_containsAny(lower, [
       'gastaste',
       'pagaste',
@@ -221,27 +223,116 @@ class BankNotificationParser {
   }
 
   /// Matches a parsed notification to the best local account.
+  /// Returns `null` when no local account matches the bank or last-4 digits.
   static Account? matchAccount(
     ParsedBankNotification parsed,
     List<Account> accounts,
   ) {
     if (accounts.isEmpty) return null;
 
-    if (parsed.lastFourDigits != null) {
+    if (parsed.lastFourDigits != null && parsed.lastFourDigits!.isNotEmpty) {
       for (final a in accounts) {
         if (a.lastFourDigits == parsed.lastFourDigits) return a;
       }
     }
 
-    final bankLower = parsed.bankName.toLowerCase();
-    for (final a in accounts) {
-      if (a.institution.toLowerCase().contains(bankLower) ||
-          a.name.toLowerCase().contains(bankLower)) {
-        return a;
+    final bankLower = parsed.bankName.toLowerCase().trim();
+    final bankRoot = bankLower
+        .replaceAll(RegExp(r'\s+(card|m[eé]xico|mx)\b'), '')
+        .trim();
+
+    bool matchesToken(String token, String inst, String name) {
+      if (token.isEmpty) return false;
+      if (token.length <= 3) {
+        final pattern = RegExp(r'\b' + RegExp.escape(token) + r'\b');
+        return pattern.hasMatch(inst) || pattern.hasMatch(name);
       }
+      return inst.contains(token) || name.contains(token);
     }
 
-    return accounts.first;
+    bool matchesBank(Account a) {
+      final inst = a.institution.toLowerCase();
+      final name = a.name.toLowerCase();
+      if (matchesToken(bankLower, inst, name)) return true;
+      return matchesToken(bankRoot, inst, name);
+    }
+
+    final candidates = accounts.where(matchesBank).toList();
+    if (candidates.isEmpty) return null;
+    if (candidates.length == 1) return candidates.first;
+
+    // Disambiguate multi-product banks (e.g. DiDi Card/Cuenta/Préstamos, Nu, Revolut).
+    final rawLower = parsed.rawText.toLowerCase();
+    Account? pickByTypes(List<AccountType> preferred) {
+      for (final t in preferred) {
+        for (final c in candidates) {
+          if (c.type == t) return c;
+        }
+      }
+      return null;
+    }
+
+    if (_containsAny(rawLower, [
+      'préstamo',
+      'prestamo',
+      'crédito personal',
+      'credito personal',
+    ])) {
+      final loan = pickByTypes([AccountType.loan]);
+      if (loan != null) return loan;
+    }
+    if (parsed.type == TransactionType.creditPayment ||
+        _containsAny(rawLower, [
+          'tarjeta de crédito',
+          'tarjeta de credito',
+          'tdc',
+          'didi card',
+          'compra aprobada',
+        ])) {
+      final card = pickByTypes([AccountType.creditCard]);
+      if (card != null) return card;
+    }
+    if (parsed.type == TransactionType.interestYield ||
+        _containsAny(rawLower, [
+          'rendimiento',
+          'cajita',
+          'ahorro',
+          'remunerada',
+          'didi cuenta',
+        ])) {
+      final sav = pickByTypes([
+        AccountType.savings,
+        AccountType.revolutSavings,
+        AccountType.cetes,
+        AccountType.debit,
+      ]);
+      if (sav != null) return sav;
+    }
+    if (parsed.type == TransactionType.income ||
+        _containsAny(rawLower, [
+          'depósito',
+          'deposito',
+          'nómina',
+          'nomina',
+          'spei',
+          'transferencia',
+        ])) {
+      final dep = pickByTypes([AccountType.debit, AccountType.savings]);
+      if (dep != null) return dep;
+    }
+    if (parsed.type == TransactionType.expense) {
+      if (_containsAny(rawLower, ['tarjeta', 'card', 'crédito', 'credito'])) {
+        final card = pickByTypes([AccountType.creditCard, AccountType.debit]);
+        if (card != null) return card;
+      }
+      final debitOrCard = pickByTypes([
+        AccountType.debit,
+        AccountType.creditCard,
+      ]);
+      if (debitOrCard != null) return debitOrCard;
+    }
+
+    return candidates.first;
   }
 
   static String? _detectBankName(String packageName, String fullText) {
@@ -298,7 +389,7 @@ class BankNotificationParser {
       if (recipient.length >= 2) return 'A $recipient';
     }
 
-    // Revolut MX received: "López Mendoza María Fernanda te envió un pago. Presiona aquí..."
+    // Revolut MX received: "María Gómez Ruiz te envió un pago. Presiona aquí..."
     final receivedMatch = RegExp(
       r'^(.+?)\s+te\s+envi[oó]\s+un\s+pago',
       caseSensitive: false,
@@ -337,7 +428,8 @@ class BankNotificationParser {
     if (cleanTitle.length >= 2 && cleanTitle.length <= 42) {
       final titleLow = cleanTitle.toLowerCase();
       final bankLow = bankName.toLowerCase();
-      final isGenericTitle = titleLow == bankLow ||
+      final isGenericTitle =
+          titleLow == bankLow ||
           titleLow.contains(bankLow) ||
           _containsAny(titleLow, [
             'revolut',
@@ -404,13 +496,26 @@ class BankNotificationParser {
     if (type == TransactionType.creditPayment) return 'Pago de Tarjeta';
     if (type == TransactionType.interestYield) return 'Ahorro / Inversión';
     if (type == TransactionType.income) {
-      if (_containsAny(fullLower, ['nómina', 'nomina', 'nomin', 'salario', 'sueldo', 'quincena'])) {
+      if (_containsAny(fullLower, [
+        'nómina',
+        'nomina',
+        'nomin',
+        'salario',
+        'sueldo',
+        'quincena',
+      ])) {
         return 'Nómina';
       }
-      if (merchant.startsWith('De ') || _containsAny(fullLower, ['te envió un pago', 'te envio un pago', 'transferencia', 'spei'])) {
+      if (merchant.startsWith('De ') ||
+          _containsAny(fullLower, [
+            'te envió un pago',
+            'te envio un pago',
+            'transferencia',
+            'spei',
+          ])) {
         return 'Transferencia';
       }
-      return 'Nómina';
+      return 'Otros';
     }
 
     if (_containsAny(fullLower, [
@@ -474,7 +579,16 @@ class BankNotificationParser {
     ])) {
       return 'Alimentos';
     }
-    if (_containsAny(m, ['uber', 'didi', 'gasolina', 'pemex', 'shell', 'mobil', 'metro', 'casetas'])) {
+    if (_containsAny(m, [
+      'uber',
+      'didi',
+      'gasolina',
+      'pemex',
+      'shell',
+      'mobil',
+      'metro',
+      'casetas',
+    ])) {
       return 'Transporte';
     }
     if (_containsAny(m, [
@@ -494,13 +608,39 @@ class BankNotificationParser {
     ])) {
       return 'Compras';
     }
-    if (_containsAny(m, ['farmacia', 'doctor', 'hospital', 'salud', 'similares', 'benavides', 'guadalajara'])) {
+    if (_containsAny(m, [
+      'farmacia',
+      'doctor',
+      'hospital',
+      'salud',
+      'similares',
+      'benavides',
+      'guadalajara',
+    ])) {
       return 'Salud';
     }
-    if (_containsAny(m, ['cine', 'cinepolis', 'cinemex', 'ticketmaster', 'steam', 'xbox', 'playstation', 'nintendo'])) {
+    if (_containsAny(m, [
+      'cine',
+      'cinepolis',
+      'cinemex',
+      'ticketmaster',
+      'steam',
+      'xbox',
+      'playstation',
+      'nintendo',
+    ])) {
       return 'Entretenimiento';
     }
-    if (_containsAny(m, ['cfe', 'telmex', 'izzi', 'totalplay', 'telcel', 'at&t', 'renta', 'agua'])) {
+    if (_containsAny(m, [
+      'cfe',
+      'telmex',
+      'izzi',
+      'totalplay',
+      'telcel',
+      'at&t',
+      'renta',
+      'agua',
+    ])) {
       return 'Hogar';
     }
     return 'Otros';

@@ -9,6 +9,7 @@ import 'package:provider/provider.dart';
 import '../services/native_bridge.dart';
 import '../state/finance_provider.dart';
 import '../theme/app_theme.dart';
+import '../widgets/text_controller_scope.dart';
 import 'notification_center_screen.dart';
 
 class ProfileSettingsScreen extends StatefulWidget {
@@ -31,70 +32,79 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
 
   Future<void> _simulateBankNotification(BuildContext context) async {
     final provider = context.read<FinanceProvider>();
-    final titleCtrl = TextEditingController(text: 'Nu México');
-    final bodyCtrl = TextEditingController(
-      text: 'Compra aprobada por \$285.50 en Starbucks con tarjeta terminación 9042',
-    );
 
     await showDialog<void>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.surface,
-        title: const Text('Probar lector de notificaciones'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              'Simula una notificación bancaria para probar el registro automático local.',
-              style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: titleCtrl,
-              decoration: const InputDecoration(labelText: 'Banco / Título'),
-            ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: bodyCtrl,
-              maxLines: 3,
-              decoration: const InputDecoration(
-                labelText: 'Texto de notificación',
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancelar'),
-          ),
-          ElevatedButton(
-            onPressed: () async {
-              final tx = await provider.ingestBankNotification(
-                packageName: 'com.financify.simulator',
-                title: titleCtrl.text,
-                text: bodyCtrl.text,
-              );
-              if (ctx.mounted) Navigator.pop(ctx);
-              if (context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      tx != null
-                          ? 'Movimiento detectado: ${tx.title} (\$${tx.amount.toStringAsFixed(2)})'
-                          : 'Agrega al menos una cuenta primero o verifica el texto de notificación.',
-                    ),
-                  ),
-                );
-              }
-            },
-            child: const Text('Procesar'),
-          ),
+      builder: (_) => TextControllerScope(
+        initialTexts: const [
+          'Nu México',
+          'Compra aprobada por \$285.50 en Starbucks con tarjeta terminación 1234',
         ],
+        builder: (ctx, controllers) {
+          final titleCtrl = controllers[0];
+          final bodyCtrl = controllers[1];
+          return AlertDialog(
+            backgroundColor: AppColors.surface,
+            title: const Text('Probar lector de notificaciones'),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'Simula una notificación bancaria para probar el registro automático local.',
+                  style: TextStyle(
+                    color: AppColors.textSecondary,
+                    fontSize: 12,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: titleCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Banco / Título',
+                  ),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: bodyCtrl,
+                  maxLines: 3,
+                  decoration: const InputDecoration(
+                    labelText: 'Texto de notificación',
+                  ),
+                ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('Cancelar'),
+              ),
+              ElevatedButton(
+                onPressed: () async {
+                  final tx = await provider.ingestBankNotification(
+                    packageName: 'com.financify.simulator',
+                    title: titleCtrl.text,
+                    text: bodyCtrl.text,
+                  );
+                  if (ctx.mounted) Navigator.pop(ctx);
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          tx != null
+                              ? 'Movimiento detectado: ${tx.title} (\$${tx.amount.toStringAsFixed(2)})'
+                              : 'Agrega al menos una cuenta primero o verifica el texto de notificación.',
+                        ),
+                      ),
+                    );
+                  }
+                },
+                child: const Text('Procesar'),
+              ),
+            ],
+          );
+        },
       ),
     );
-    titleCtrl.dispose();
-    bodyCtrl.dispose();
   }
 
   Future<void> _showRecentNotificationsSheet(BuildContext context) async {
@@ -123,19 +133,23 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(
-                      'Notificaciones bancarias recientes',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.textPrimary,
+                    Expanded(
+                      child: Text(
+                        'Notificaciones bancarias recientes',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.textPrimary,
+                        ),
                       ),
                     ),
                     TextButton.icon(
                       onPressed: () async {
                         final added = await provider
                             .scanActiveBankNotifications();
-                        setSheetState(() {});
+                        if (sheetCtx.mounted) setSheetState(() {});
                         if (context.mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
@@ -313,7 +327,9 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                                                 text: item.text,
                                                 receivedAt: item.receivedAt,
                                               );
-                                          setSheetState(() {});
+                                          if (sheetCtx.mounted) {
+                                            setSheetState(() {});
+                                          }
                                           if (context.mounted) {
                                             ScaffoldMessenger.of(
                                               context,
@@ -351,78 +367,82 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
   }
 
   Future<void> _importBackupDialog(BuildContext context) async {
-    final ctrl = TextEditingController();
     final provider = context.read<FinanceProvider>();
 
     await showDialog<void>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.surface,
-        title: const Text('Importar / Restaurar datos'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            OutlinedButton.icon(
-              onPressed: () async {
-                final picked = await FilePicker.pickFiles(
-                  type: FileType.custom,
-                  allowedExtensions: const ['json'],
-                );
-                if (picked.isNotEmpty && picked.first.path != null) {
-                  final content = await File(picked.first.path!).readAsString();
-                  ctrl.text = content;
-                }
-              },
-              icon: const Icon(Icons.folder_open_rounded, size: 18),
-              label: const Text('Seleccionar archivo .json'),
+      builder: (_) => TextControllerScope(
+        initialTexts: const [''],
+        builder: (ctx, controllers) {
+          final ctrl = controllers[0];
+          return AlertDialog(
+            backgroundColor: AppColors.surface,
+            title: const Text('Importar / Restaurar datos'),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                OutlinedButton.icon(
+                  onPressed: () async {
+                    final picked = await FilePicker.pickFiles(
+                      type: FileType.custom,
+                      allowedExtensions: const ['json'],
+                    );
+                    if (picked.isNotEmpty && picked.first.path != null) {
+                      final content = await File(picked.first.path!)
+                          .readAsString();
+                      ctrl.text = content;
+                    }
+                  },
+                  icon: const Icon(Icons.folder_open_rounded, size: 18),
+                  label: const Text('Seleccionar archivo .json'),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: ctrl,
+                  maxLines: 5,
+                  decoration: const InputDecoration(
+                    hintText: 'O pega aquí el respaldo JSON generado por Financify...',
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: ctrl,
-              maxLines: 5,
-              decoration: const InputDecoration(
-                hintText:
-                    'O pega aquí el respaldo JSON generado por Financify...',
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('Cancelar'),
               ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancelar'),
-          ),
-          ElevatedButton(
-            onPressed: () async {
-              try {
-                await provider.importBackupJsonString(ctrl.text.trim());
-                if (ctx.mounted) Navigator.pop(ctx);
-                if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text(
-                        'Respaldo restaurado localmente con éxito.',
-                      ),
-                    ),
-                  );
-                }
-              } catch (_) {
-                if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('El formato JSON no es válido.'),
-                    ),
-                  );
-                }
-              }
-            },
-            child: const Text('Restaurar'),
-          ),
-        ],
+              ElevatedButton(
+                onPressed: () async {
+                  try {
+                    await provider.importBackupJsonString(ctrl.text.trim());
+                    if (ctx.mounted) Navigator.pop(ctx);
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text(
+                            'Respaldo restaurado localmente con éxito.',
+                          ),
+                        ),
+                      );
+                    }
+                  } catch (_) {
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('El formato JSON no es válido.'),
+                        ),
+                      );
+                    }
+                  }
+                },
+                child: const Text('Restaurar'),
+              ),
+            ],
+          );
+        },
       ),
     );
-    ctrl.dispose();
   }
 
   Future<void> _confirmClearAll(BuildContext context) async {
@@ -495,19 +515,30 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                       : null,
                   child: Stack(
                     children: [
-                      CircleAvatar(
-                        radius: 38,
-                        backgroundColor: AppColors.surfaceElevated,
-                        backgroundImage: provider.userAvatarPath != null
-                            ? FileImage(File(provider.userAvatarPath!))
-                            : null,
-                        child: provider.userAvatarPath == null
-                            ? Icon(
-                                Icons.person_rounded,
-                                size: 38,
-                                color: AppColors.primary,
-                              )
-                            : null,
+                      Builder(
+                        builder: (_) {
+                          final avatarPath = provider.userAvatarPath;
+                          final hasValidAvatar =
+                              avatarPath != null &&
+                              File(avatarPath).existsSync();
+                          return CircleAvatar(
+                            radius: 38,
+                            backgroundColor: AppColors.surfaceElevated,
+                            backgroundImage: hasValidAvatar
+                                ? FileImage(File(avatarPath))
+                                : null,
+                            onBackgroundImageError: hasValidAvatar
+                                ? (_, _) {}
+                                : null,
+                            child: !hasValidAvatar
+                                ? Icon(
+                                    Icons.person_rounded,
+                                    size: 38,
+                                    color: AppColors.primary,
+                                  )
+                                : null,
+                          );
+                        },
                       ),
                       Positioned(
                         right: 0,
@@ -536,35 +567,39 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                 InkWell(
                   borderRadius: BorderRadius.circular(10),
                   onTap: () async {
-                    final ctrl = TextEditingController(text: provider.userName);
                     await showDialog<void>(
                       context: context,
-                      builder: (ctx) => AlertDialog(
-                        backgroundColor: AppColors.surface,
-                        title: const Text('Editar nombre'),
-                        content: TextField(
-                          controller: ctrl,
-                          textCapitalization: TextCapitalization.words,
-                          decoration: const InputDecoration(
-                            labelText: 'Tu nombre o apodo',
-                          ),
-                        ),
-                        actions: [
-                          TextButton(
-                            onPressed: () => Navigator.pop(ctx),
-                            child: const Text('Cancelar'),
-                          ),
-                          ElevatedButton(
-                            onPressed: () async {
-                              await provider.updateUserName(ctrl.text);
-                              if (ctx.mounted) Navigator.pop(ctx);
-                            },
-                            child: const Text('Guardar'),
-                          ),
-                        ],
+                      builder: (_) => TextControllerScope(
+                        initialTexts: [provider.userName],
+                        builder: (ctx, controllers) {
+                          final ctrl = controllers[0];
+                          return AlertDialog(
+                            backgroundColor: AppColors.surface,
+                            title: const Text('Editar nombre'),
+                            content: TextField(
+                              controller: ctrl,
+                              textCapitalization: TextCapitalization.words,
+                              decoration: const InputDecoration(
+                                labelText: 'Tu nombre o apodo',
+                              ),
+                            ),
+                            actions: [
+                              TextButton(
+                                onPressed: () => Navigator.pop(ctx),
+                                child: const Text('Cancelar'),
+                              ),
+                              ElevatedButton(
+                                onPressed: () async {
+                                  await provider.updateUserName(ctrl.text);
+                                  if (ctx.mounted) Navigator.pop(ctx);
+                                },
+                                child: const Text('Guardar'),
+                              ),
+                            ],
+                          );
+                        },
                       ),
                     );
-                    ctrl.dispose();
                   },
                   child: Padding(
                     padding: const EdgeInsets.symmetric(
@@ -574,12 +609,16 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text(
-                          provider.userName,
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.textPrimary,
+                        Flexible(
+                          child: Text(
+                            provider.userName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.textPrimary,
+                            ),
                           ),
                         ),
                         const SizedBox(width: 6),
@@ -628,74 +667,76 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
                 color: AppColors.textMuted,
               ),
               onTap: () async {
-                final ctrl = TextEditingController(
-                  text: provider.bankHolderName,
-                );
                 await showDialog<void>(
                   context: context,
-                  builder: (ctx) => AlertDialog(
-                    backgroundColor: AppColors.surface,
-                    title: const Text('Nombre titular en bancos'),
-                    content: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Escribe tu nombre completo tal como aparece en tus transferencias SPEI (ej. Juan Pérez García).',
-                          style: TextStyle(
-                            color: AppColors.textSecondary,
-                            fontSize: 12,
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        TextField(
-                          controller: ctrl,
-                          textCapitalization: TextCapitalization.words,
-                          decoration: const InputDecoration(
-                            labelText: 'Nombre completo en bancos',
-                            hintText: 'Ej. Juan Pérez García',
-                          ),
-                        ),
-                      ],
-                    ),
-                    actions: [
-                      if (provider.bankHolderName.isNotEmpty)
-                        TextButton(
-                          onPressed: () async {
-                            await provider.setBankHolderName('');
-                            if (ctx.mounted) Navigator.pop(ctx);
-                          },
-                          child: Text(
-                            'Limpiar',
-                            style: TextStyle(color: AppColors.red),
-                          ),
-                        ),
-                      TextButton(
-                        onPressed: () => Navigator.pop(ctx),
-                        child: const Text('Cancelar'),
-                      ),
-                      ElevatedButton(
-                        onPressed: () async {
-                          await provider.setBankHolderName(ctrl.text);
-                          if (ctx.mounted) Navigator.pop(ctx);
-                          if (context.mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  ctrl.text.trim().isEmpty
-                                      ? 'Nombre bancario eliminado.'
-                                      : 'Nombre bancario guardado y movimientos propios reclasificados.',
-                                ),
+                  builder: (_) => TextControllerScope(
+                    initialTexts: [provider.bankHolderName],
+                    builder: (ctx, controllers) {
+                      final ctrl = controllers[0];
+                      return AlertDialog(
+                        backgroundColor: AppColors.surface,
+                        title: const Text('Nombre titular en bancos'),
+                        content: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Escribe tu nombre completo tal como aparece en tus transferencias SPEI (ej. Juan Pérez García).',
+                              style: TextStyle(
+                                color: AppColors.textSecondary,
+                                fontSize: 12,
                               ),
-                            );
-                          }
-                        },
-                        child: const Text('Guardar'),
-                      ),
-                    ],
+                            ),
+                            const SizedBox(height: 12),
+                            TextField(
+                              controller: ctrl,
+                              textCapitalization: TextCapitalization.words,
+                              decoration: const InputDecoration(
+                                labelText: 'Nombre completo en bancos',
+                                hintText: 'Ej. Juan Pérez García',
+                              ),
+                            ),
+                          ],
+                        ),
+                        actions: [
+                          if (provider.bankHolderName.isNotEmpty)
+                            TextButton(
+                              onPressed: () async {
+                                await provider.setBankHolderName('');
+                                if (ctx.mounted) Navigator.pop(ctx);
+                              },
+                              child: Text(
+                                'Limpiar',
+                                style: TextStyle(color: AppColors.red),
+                              ),
+                            ),
+                          TextButton(
+                            onPressed: () => Navigator.pop(ctx),
+                            child: const Text('Cancelar'),
+                          ),
+                          ElevatedButton(
+                            onPressed: () async {
+                              await provider.setBankHolderName(ctrl.text);
+                              if (ctx.mounted) Navigator.pop(ctx);
+                              if (context.mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                      ctrl.text.trim().isEmpty
+                                          ? 'Nombre bancario eliminado.'
+                                          : 'Nombre bancario guardado y movimientos propios reclasificados.',
+                                    ),
+                                  ),
+                                );
+                              }
+                            },
+                            child: const Text('Guardar'),
+                          ),
+                        ],
+                      );
+                    },
                   ),
                 );
-                ctrl.dispose();
               },
             ),
           ),
@@ -704,27 +745,38 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                'Verificación de Permisos',
-                style: TextStyle(
-                  fontSize: 17,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.textPrimary,
+              Expanded(
+                child: Text(
+                  'Verificación de Permisos',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textPrimary,
+                  ),
                 ),
               ),
-              TextButton.icon(
-                onPressed: () async {
-                  await provider.refreshNativeStatus();
-                  if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Estado de permisos verificado.'),
-                      ),
-                    );
-                  }
-                },
-                icon: const Icon(Icons.refresh_rounded, size: 18),
-                label: const Text('Verificar'),
+              const SizedBox(width: 8),
+              Flexible(
+                child: TextButton.icon(
+                  onPressed: () async {
+                    await provider.refreshNativeStatus();
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('Estado de permisos verificado.'),
+                        ),
+                      );
+                    }
+                  },
+                  icon: const Icon(Icons.refresh_rounded, size: 18),
+                  label: const Text(
+                    'Verificar',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
               ),
             ],
           ),

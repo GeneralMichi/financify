@@ -52,17 +52,19 @@ class BankEcosystemCardWidget extends StatelessWidget {
     final hasDebt = group.totalDebt > 0;
     final net = group.totalAssets - group.totalDebt;
 
+    final prodLabel = totalProducts == 1 ? 'producto' : 'productos';
     final String balanceLabel;
     final String balanceText;
     if (hasAssets && hasDebt) {
-      balanceLabel = 'Balance neto ($totalProducts productos)';
-      balanceText =
-          '${net < 0 ? '-' : ''}${Formatters.mxnMaybeHidden(net.abs(), hide)}';
+      balanceLabel = net < 0
+          ? 'Deuda neta ($totalProducts $prodLabel)'
+          : 'Balance neto ($totalProducts $prodLabel)';
+      balanceText = Formatters.mxnMaybeHidden(net.abs(), hide);
     } else if (hasDebt) {
-      balanceLabel = 'Deuda total ($totalProducts productos)';
+      balanceLabel = 'Deuda total ($totalProducts $prodLabel)';
       balanceText = Formatters.mxnMaybeHidden(group.totalDebt, hide);
     } else {
-      balanceLabel = 'Saldo total ($totalProducts productos)';
+      balanceLabel = 'Saldo total ($totalProducts $prodLabel)';
       balanceText = Formatters.mxnMaybeHidden(group.totalAssets, hide);
     }
 
@@ -75,12 +77,12 @@ class BankEcosystemCardWidget extends StatelessWidget {
 
     final pillText = hasAssets && hasDebt
         ? 'Favor: ${Formatters.mxnMaybeHidden(group.totalAssets, hide)} • Deuda: ${Formatters.mxnMaybeHidden(group.totalDebt, hide)}'
-        : '$totalProducts productos • Ver detalle';
+        : '$totalProducts $prodLabel • Ver detalle';
 
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
           gradient: LinearGradient(
             colors: gradient,
@@ -109,16 +111,18 @@ class BankEcosystemCardWidget extends StatelessWidget {
                 BankEmblem(
                   institution: group.bankName,
                   fallbackName: bankTitle,
-                  size: 38,
+                  size: 36,
                   onCard: true,
                 ),
-                const SizedBox(width: 11),
+                const SizedBox(width: 10),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
                         'Ecosistema',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           color: Colors.white.withValues(alpha: 0.8),
                           fontSize: 12,
@@ -132,13 +136,14 @@ class BankEcosystemCardWidget extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
                           color: Colors.white,
-                          fontSize: 17,
+                          fontSize: 16,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
                     ],
                   ),
                 ),
+                const SizedBox(width: 6),
                 Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 10,
@@ -150,6 +155,8 @@ class BankEcosystemCardWidget extends StatelessWidget {
                   ),
                   child: Text(
                     '$totalProducts prod.',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       color: Colors.white,
                       fontSize: 11,
@@ -159,30 +166,38 @@ class BankEcosystemCardWidget extends StatelessWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 10),
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
                   balanceLabel,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     color: Colors.white.withValues(alpha: 0.78),
                     fontSize: 12,
                   ),
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  balanceText,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 28,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -0.6,
+                const SizedBox(height: 2),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    balanceText,
+                    maxLines: 1,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 26,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.6,
+                    ),
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 8),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
@@ -199,23 +214,26 @@ class BankEcosystemCardWidget extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 8),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: Colors.black.withValues(alpha: 0.24),
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Text(
-                    pillText,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w600,
+                Flexible(
+                  flex: 2,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.24),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Text(
+                      pillText,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
                 ),

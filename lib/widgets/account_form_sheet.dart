@@ -10,17 +10,20 @@ import '../services/native_bridge.dart';
 import '../state/finance_provider.dart';
 import '../theme/app_theme.dart';
 import 'account_card_widget.dart';
+import 'text_controller_scope.dart';
 
 class AccountFormSheet extends StatefulWidget {
   final Account? existing;
   final String? initialParentAccountId;
   final AccountType? initialType;
+  final String? initialInstitution;
 
   const AccountFormSheet({
     super.key,
     this.existing,
     this.initialParentAccountId,
     this.initialType,
+    this.initialInstitution,
   });
 
   static Future<void> show(
@@ -28,6 +31,7 @@ class AccountFormSheet extends StatefulWidget {
     Account? existing,
     String? initialParentAccountId,
     AccountType? initialType,
+    String? initialInstitution,
   }) {
     return showModalBottomSheet<void>(
       context: context,
@@ -40,6 +44,7 @@ class AccountFormSheet extends StatefulWidget {
         existing: existing,
         initialParentAccountId: initialParentAccountId,
         initialType: initialType,
+        initialInstitution: initialInstitution,
       ),
     );
   }
@@ -78,7 +83,9 @@ class _AccountFormSheetState extends State<AccountFormSheet> {
     super.initState();
     final e = widget.existing;
     _nameCtrl = TextEditingController(text: e?.name ?? '');
-    _instCtrl = TextEditingController(text: e?.institution ?? '');
+    _instCtrl = TextEditingController(
+      text: e?.institution ?? widget.initialInstitution ?? '',
+    );
     _balanceCtrl = TextEditingController(
       text: e != null ? e.balance.toStringAsFixed(2) : '',
     );
@@ -97,23 +104,26 @@ class _AccountFormSheetState extends State<AccountFormSheet> {
           : '',
     );
     _minPayCtrl = TextEditingController(
-      text: e != null && e.minimumPayment > 0 ? e.minimumPayment.toString() : '',
+      text: e != null && e.minimumPayment > 0
+          ? e.minimumPayment.toString()
+          : '',
     );
     _paymentFrequency = e?.paymentFrequency ?? LoanPaymentFrequency.monthly;
     _weeklyDueWeekday =
         (e != null && e.paymentFrequency == LoanPaymentFrequency.weekly)
-            ? e.paymentDueDay.clamp(1, 7)
-            : 5;
+        ? e.paymentDueDay.clamp(1, 7)
+        : 5;
     _dueDayCtrl = TextEditingController(
       text: (e != null && e.paymentFrequency == LoanPaymentFrequency.weekly)
           ? '15'
           : (e?.paymentDueDay ?? 15).toString(),
     );
     _secondDueDayCtrl = TextEditingController(
-      text: (e != null && e.secondPaymentDueDay > 0
-              ? e.secondPaymentDueDay
-              : (e != null ? e.effectiveSecondPaymentDay : 30))
-          .toString(),
+      text:
+          (e != null && e.secondPaymentDueDay > 0
+                  ? e.secondPaymentDueDay
+                  : (e != null ? e.effectiveSecondPaymentDay : 30))
+              .toString(),
     );
     _cutDayCtrl = TextEditingController(
       text: e != null && e.statementCutDay > 0
@@ -163,8 +173,9 @@ class _AccountFormSheetState extends State<AccountFormSheet> {
       });
       return;
     }
-    final preset =
-        CashbackPresets.forBankName('${_nameCtrl.text} ${_instCtrl.text}');
+    final preset = CashbackPresets.forBankName(
+      '${_nameCtrl.text} ${_instCtrl.text}',
+    );
     if (preset == null) return;
     if (_type == AccountType.debit && preset.rewardType != RewardType.points) {
       return;
@@ -187,8 +198,8 @@ class _AccountFormSheetState extends State<AccountFormSheet> {
         _nameCtrl.text = _type == AccountType.creditCard
             ? '${bank.name} Crédito'
             : (_type.isInvestmentOrSavings
-                ? '${bank.name} Rendimientos'
-                : bank.name);
+                  ? '${bank.name} Rendimientos'
+                  : bank.name);
       }
       if (widget.existing == null) {
         _colorHex = bank.brandColorHex;
@@ -202,16 +213,14 @@ class _AccountFormSheetState extends State<AccountFormSheet> {
         _autoCashbackApplied = true;
         _rewardType = profile.rewardType;
         _rewardTiers = List<CashbackTier>.from(profile.tiers);
-        _rewardRateCtrl.text =
-            profile.baseRate > 0 ? profile.baseRate.toString() : '';
+        _rewardRateCtrl.text = profile.baseRate > 0
+            ? profile.baseRate.toString()
+            : '';
       }
     });
   }
 
   Future<void> _showBankPicker() async {
-    final searchCtrl = TextEditingController();
-    final customCtrl = TextEditingController(text: _instCtrl.text);
-
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -219,161 +228,177 @@ class _AccountFormSheetState extends State<AccountFormSheet> {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setModalState) {
-          final filtered = MexicanBankCatalog.search(searchCtrl.text);
-          return SizedBox(
-            height: MediaQuery.of(ctx).size.height * 0.78,
-            child: Padding(
-              padding: EdgeInsets.only(
-                left: 16,
-                right: 16,
-                top: 16,
-                bottom: MediaQuery.of(ctx).viewInsets.bottom + 16,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    'Selecciona tu banco o institución (México)',
-                    style: TextStyle(
-                      color: AppColors.textPrimary,
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                    ),
+      builder: (_) => TextControllerScope(
+        initialTexts: const [''],
+        builder: (ctx, controllers) {
+          final searchCtrl = controllers[0];
+          return StatefulBuilder(
+            builder: (ctx, setModalState) {
+              final filtered = MexicanBankCatalog.search(searchCtrl.text);
+              return SizedBox(
+                height: MediaQuery.of(ctx).size.height * 0.78,
+                child: Padding(
+                  padding: EdgeInsets.only(
+                    left: 16,
+                    right: 16,
+                    top: 16,
+                    bottom: MediaQuery.of(ctx).viewInsets.bottom + 16,
                   ),
-                  const SizedBox(height: 10),
-                  TextField(
-                    controller: searchCtrl,
-                    decoration: const InputDecoration(
-                      hintText: 'Buscar: Revolut, BBVA, Nu, Santander, Plata...',
-                      prefixIcon: Icon(Icons.search_rounded, size: 20),
-                      isDense: true,
-                    ),
-                    onChanged: (_) => setModalState(() {}),
-                  ),
-                  const SizedBox(height: 10),
-                  Expanded(
-                    child: ListView.separated(
-                      itemCount: filtered.length + 1,
-                      separatorBuilder: (_, _) => const Divider(height: 1),
-                      itemBuilder: (_, idx) {
-                        if (idx == filtered.length) {
-                          return ListTile(
-                            leading: CircleAvatar(
-                              radius: 16,
-                              backgroundColor: AppColors.surfaceElevated,
-                              child: Icon(
-                                Icons.edit_outlined,
-                                size: 16,
-                                color: AppColors.textSecondary,
-                              ),
-                            ),
-                            title: Text(
-                              'Otra institución (escribir manualmente)',
-                              style: TextStyle(
-                                color: AppColors.primary,
-                                fontWeight: FontWeight.w600,
-                                fontSize: 13.5,
-                              ),
-                            ),
-                            onTap: () async {
-                              Navigator.pop(ctx);
-                              await showDialog<void>(
-                                context: context,
-                                builder: (dCtx) => AlertDialog(
-                                  backgroundColor: AppColors.surface,
-                                  title: const Text('Otra institución'),
-                                  content: TextField(
-                                    controller: customCtrl,
-                                    autofocus: true,
-                                    decoration: const InputDecoration(
-                                      labelText: 'Nombre del banco o institución',
-                                    ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        'Selecciona tu banco o institución (México)',
+                        style: TextStyle(
+                          color: AppColors.textPrimary,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      TextField(
+                        controller: searchCtrl,
+                        decoration: const InputDecoration(
+                          hintText:
+                              'Buscar: Revolut, BBVA, Nu, Santander, Plata...',
+                          prefixIcon: Icon(Icons.search_rounded, size: 20),
+                          isDense: true,
+                        ),
+                        onChanged: (_) => setModalState(() {}),
+                      ),
+                      const SizedBox(height: 10),
+                      Expanded(
+                        child: ListView.separated(
+                          itemCount: filtered.length + 1,
+                          separatorBuilder: (_, _) => const Divider(height: 1),
+                          itemBuilder: (_, idx) {
+                            if (idx == filtered.length) {
+                              return ListTile(
+                                leading: CircleAvatar(
+                                  radius: 16,
+                                  backgroundColor: AppColors.surfaceElevated,
+                                  child: Icon(
+                                    Icons.edit_outlined,
+                                    size: 16,
+                                    color: AppColors.textSecondary,
                                   ),
-                                  actions: [
-                                    TextButton(
-                                      onPressed: () => Navigator.pop(dCtx),
-                                      child: const Text('Cancelar'),
-                                    ),
-                                    ElevatedButton(
-                                      onPressed: () {
-                                        final v = customCtrl.text.trim();
-                                        if (v.isNotEmpty) {
-                                          setState(() => _instCtrl.text = v);
-                                        }
-                                        Navigator.pop(dCtx);
-                                      },
-                                      child: const Text('Usar'),
-                                    ),
-                                  ],
                                 ),
+                                title: Text(
+                                  'Otra institución (escribir manualmente)',
+                                  style: TextStyle(
+                                    color: AppColors.primary,
+                                    fontWeight: FontWeight.w600,
+                                    fontSize: 13.5,
+                                  ),
+                                ),
+                                onTap: () async {
+                                  Navigator.pop(ctx);
+                                  await showDialog<void>(
+                                    context: context,
+                                    builder: (_) => TextControllerScope(
+                                      initialTexts: [_instCtrl.text],
+                                      builder: (dCtx, dControllers) {
+                                        final customCtrl = dControllers[0];
+                                        return AlertDialog(
+                                          backgroundColor: AppColors.surface,
+                                          title: const Text('Otra institución'),
+                                          content: TextField(
+                                            controller: customCtrl,
+                                            autofocus: true,
+                                            decoration: const InputDecoration(
+                                              labelText: 'Nombre del banco o institución',
+                                            ),
+                                          ),
+                                          actions: [
+                                            TextButton(
+                                              onPressed: () =>
+                                                  Navigator.pop(dCtx),
+                                              child: const Text('Cancelar'),
+                                            ),
+                                            ElevatedButton(
+                                              onPressed: () {
+                                                final v = customCtrl.text
+                                                    .trim();
+                                                if (v.isNotEmpty) {
+                                                  setState(
+                                                    () => _instCtrl.text = v,
+                                                  );
+                                                }
+                                                Navigator.pop(dCtx);
+                                              },
+                                              child: const Text('Usar'),
+                                            ),
+                                          ],
+                                        );
+                                      },
+                                    ),
+                                  );
+                                },
                               );
-                            },
-                          );
-                        }
-                        final bank = filtered[idx];
-                        final rewardSummary = bank.rewardFor(_type).summary;
-                        return ListTile(
-                          dense: true,
-                          leading: Container(
-                            width: 32,
-                            height: 32,
-                            decoration: BoxDecoration(
-                              color: Color(bank.brandColorHex),
-                              borderRadius: BorderRadius.circular(9),
-                            ),
-                            alignment: Alignment.center,
-                            child: Text(
-                              bank.name.substring(0, 1).toUpperCase(),
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w700,
+                            }
+                            final bank = filtered[idx];
+                            final rewardSummary = bank.rewardFor(_type).summary;
+                            return ListTile(
+                              dense: true,
+                              leading: Container(
+                                width: 32,
+                                height: 32,
+                                decoration: BoxDecoration(
+                                  color: Color(bank.brandColorHex),
+                                  borderRadius: BorderRadius.circular(9),
+                                ),
+                                alignment: Alignment.center,
+                                child: Text(
+                                  bank.name.substring(0, 1).toUpperCase(),
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
                               ),
-                            ),
-                          ),
-                          title: Text(
-                            bank.name,
-                            style: TextStyle(
-                              color: AppColors.textPrimary,
-                              fontWeight: FontWeight.w600,
-                              fontSize: 14,
-                            ),
-                          ),
-                          subtitle: Text(
-                            '${bank.category} • $rewardSummary',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: AppColors.textSecondary,
-                              fontSize: 11.5,
-                            ),
-                          ),
-                          trailing: _instCtrl.text.toLowerCase() ==
-                                  bank.name.toLowerCase()
-                              ? Icon(
-                                  Icons.check_circle_rounded,
-                                  color: AppColors.green,
-                                  size: 20,
-                                )
-                              : null,
-                          onTap: () {
-                            _applyCatalogBank(bank);
-                            Navigator.pop(ctx);
+                              title: Text(
+                                bank.name,
+                                style: TextStyle(
+                                  color: AppColors.textPrimary,
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 14,
+                                ),
+                              ),
+                              subtitle: Text(
+                                '${bank.category} • $rewardSummary',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: AppColors.textSecondary,
+                                  fontSize: 11.5,
+                                ),
+                              ),
+                              trailing:
+                                  _instCtrl.text.toLowerCase() ==
+                                      bank.name.toLowerCase()
+                                  ? Icon(
+                                      Icons.check_circle_rounded,
+                                      color: AppColors.green,
+                                      size: 20,
+                                    )
+                                  : null,
+                              onTap: () {
+                                _applyCatalogBank(bank);
+                                Navigator.pop(ctx);
+                              },
+                            );
                           },
-                        );
-                      },
-                    ),
+                        ),
+                      ),
+                    ],
                   ),
-                ],
-              ),
-            ),
+                ),
+              );
+            },
           );
         },
       ),
     );
-    searchCtrl.dispose();
-    customCtrl.dispose();
   }
 
   Future<void> _scanCashbackScreenshot() async {
@@ -427,83 +452,87 @@ class _AccountFormSheetState extends State<AccountFormSheet> {
       );
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error al leer captura: $e')),
-        );
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('Error al leer captura: $e')));
       }
     }
   }
 
   Future<void> _addCustomTierDialog() async {
-    final labelCtrl = TextEditingController();
-    final rateCtrl = TextEditingController();
-    final kwCtrl = TextEditingController();
-
     await showDialog<void>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.surface,
-        title: const Text('Agregar nivel de Cashback'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: labelCtrl,
-              decoration: const InputDecoration(
-                labelText: 'Categoría o comercio',
-                hintText: 'Ej. Gasolina, Rappi, Telefonía e internet',
-              ),
+      builder: (_) => TextControllerScope(
+        initialTexts: const ['', '', ''],
+        builder: (ctx, controllers) {
+          final labelCtrl = controllers[0];
+          final rateCtrl = controllers[1];
+          final kwCtrl = controllers[2];
+          return AlertDialog(
+            backgroundColor: AppColors.surface,
+            title: const Text('Agregar nivel de Cashback'),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: labelCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Categoría o comercio',
+                    hintText: 'Ej. Gasolina, Rappi, Telefonía e internet',
+                  ),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: rateCtrl,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  decoration: const InputDecoration(
+                    labelText: 'Porcentaje (%)',
+                    suffixText: '%',
+                  ),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: kwCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Palabras clave (separadas por coma)',
+                    hintText: 'Ej. pemex, shell, gasolina',
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: rateCtrl,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              decoration: const InputDecoration(
-                labelText: 'Porcentaje (%)',
-                suffixText: '%',
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('Cancelar'),
               ),
-            ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: kwCtrl,
-              decoration: const InputDecoration(
-                labelText: 'Palabras clave (separadas por coma)',
-                hintText: 'Ej. pemex, shell, gasolina',
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancelar'),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              final label = labelCtrl.text.trim();
-              final rate = double.tryParse(rateCtrl.text.replaceAll(',', ''));
-              if (label.isNotEmpty && rate != null && rate > 0) {
-                final kws = kwCtrl.text
-                    .split(',')
-                    .map((s) => s.trim())
-                    .where((s) => s.isNotEmpty)
-                    .toList();
-                setState(() {
-                  _rewardTiers.add(
-                    CashbackTier(label: label, rate: rate, keywords: kws),
+              ElevatedButton(
+                onPressed: () {
+                  final label = labelCtrl.text.trim();
+                  final rate = double.tryParse(
+                    rateCtrl.text.replaceAll(',', ''),
                   );
-                });
-                Navigator.pop(ctx);
-              }
-            },
-            child: const Text('Agregar'),
-          ),
-        ],
+                  if (label.isNotEmpty && rate != null && rate > 0) {
+                    final kws = kwCtrl.text
+                        .split(',')
+                        .map((s) => s.trim())
+                        .where((s) => s.isNotEmpty)
+                        .toList();
+                    setState(() {
+                      _rewardTiers.add(
+                        CashbackTier(label: label, rate: rate, keywords: kws),
+                      );
+                    });
+                    Navigator.pop(ctx);
+                  }
+                },
+                child: const Text('Agregar'),
+              ),
+            ],
+          );
+        },
       ),
     );
-    labelCtrl.dispose();
-    rateCtrl.dispose();
-    kwCtrl.dispose();
   }
 
   @override
@@ -554,12 +583,20 @@ class _AccountFormSheetState extends State<AccountFormSheet> {
               ),
               const SizedBox(height: 14),
               DropdownButtonFormField<AccountType>(
+                isExpanded: true,
                 initialValue: _type,
                 decoration: const InputDecoration(labelText: 'Tipo de cuenta'),
                 dropdownColor: AppColors.surfaceElevated,
                 items: AccountType.values
                     .map(
-                      (t) => DropdownMenuItem(value: t, child: Text(t.label)),
+                      (t) => DropdownMenuItem(
+                        value: t,
+                        child: Text(
+                          t.label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
                     )
                     .toList(),
                 onChanged: (v) {
@@ -583,8 +620,9 @@ class _AccountFormSheetState extends State<AccountFormSheet> {
                       ? 'Ej. Apartado Revolut 13%, Cajita Nu'
                       : 'Ej. RappiCard, Plata Card, DiDi Card, Cetes',
                 ),
-                validator: (v) =>
-                    (v == null || v.trim().isEmpty) ? 'Ingresa un nombre' : null,
+                validator: (v) => (v == null || v.trim().isEmpty)
+                    ? 'Ingresa un nombre'
+                    : null,
               ),
               const SizedBox(height: 12),
               Row(
@@ -622,13 +660,15 @@ class _AccountFormSheetState extends State<AccountFormSheet> {
               const SizedBox(height: 12),
               TextFormField(
                 controller: _balanceCtrl,
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
                 decoration: InputDecoration(
                   labelText: _type == AccountType.loan
                       ? 'Saldo restante por pagar (MXN)'
                       : (_type.isDebt
-                          ? 'Saldo actual adeudado (MXN)'
-                          : 'Saldo actual (MXN)'),
+                            ? 'Saldo actual adeudado (MXN)'
+                            : 'Saldo actual (MXN)'),
                   prefixText: '\$ ',
                 ),
                 validator: (v) {
@@ -642,8 +682,9 @@ class _AccountFormSheetState extends State<AccountFormSheet> {
                 const SizedBox(height: 12),
                 TextFormField(
                   controller: _rateCtrl,
-                  keyboardType:
-                      const TextInputType.numberWithOptions(decimal: true),
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
                   decoration: InputDecoration(
                     labelText: _type == AccountType.revolutSavings
                         ? 'Tasa anual fija (Revolut: 13% Estándar / 15% Pago)'
@@ -691,8 +732,9 @@ class _AccountFormSheetState extends State<AccountFormSheet> {
                     Expanded(
                       child: TextFormField(
                         controller: _rateCtrl,
-                        keyboardType:
-                            const TextInputType.numberWithOptions(decimal: true),
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
                         decoration: const InputDecoration(
                           labelText: 'Tasa / CAT anual (%)',
                           suffixText: '%',
@@ -704,6 +746,7 @@ class _AccountFormSheetState extends State<AccountFormSheet> {
                         _paymentFrequency == LoanPaymentFrequency.weekly)
                       Expanded(
                         child: DropdownButtonFormField<int>(
+                          isExpanded: true,
                           initialValue: _weeklyDueWeekday,
                           decoration: const InputDecoration(
                             labelText: 'Día de pago',
@@ -716,6 +759,8 @@ class _AccountFormSheetState extends State<AccountFormSheet> {
                               value: i + 1,
                               child: Text(
                                 LoanPaymentFrequencyX.weekdayName(i + 1),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                               ),
                             ),
                           ),
@@ -732,7 +777,8 @@ class _AccountFormSheetState extends State<AccountFormSheet> {
                           controller: _dueDayCtrl,
                           keyboardType: TextInputType.number,
                           decoration: InputDecoration(
-                            labelText: _type == AccountType.loan &&
+                            labelText:
+                                _type == AccountType.loan &&
                                     _paymentFrequency ==
                                         LoanPaymentFrequency.biweekly
                                 ? '1er día (ej. 15)'
@@ -770,8 +816,9 @@ class _AccountFormSheetState extends State<AccountFormSheet> {
                       Expanded(
                         child: TextFormField(
                           controller: _noInterestCtrl,
-                          keyboardType:
-                              const TextInputType.numberWithOptions(decimal: true),
+                          keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,
+                          ),
                           decoration: const InputDecoration(
                             labelText: 'Pago no generar intereses',
                             prefixText: '\$ ',
@@ -782,8 +829,9 @@ class _AccountFormSheetState extends State<AccountFormSheet> {
                       Expanded(
                         child: TextFormField(
                           controller: _minPayCtrl,
-                          keyboardType:
-                              const TextInputType.numberWithOptions(decimal: true),
+                          keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,
+                          ),
                           decoration: const InputDecoration(
                             labelText: 'Pago mínimo',
                             prefixText: '\$ ',
@@ -795,8 +843,9 @@ class _AccountFormSheetState extends State<AccountFormSheet> {
                   const SizedBox(height: 12),
                   TextFormField(
                     controller: _creditLimitCtrl,
-                    keyboardType:
-                        const TextInputType.numberWithOptions(decimal: true),
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
                     decoration: const InputDecoration(
                       labelText: 'Línea de crédito (opcional)',
                       prefixText: '\$ ',
@@ -810,8 +859,9 @@ class _AccountFormSheetState extends State<AccountFormSheet> {
                       Expanded(
                         child: TextFormField(
                           controller: _minPayCtrl,
-                          keyboardType:
-                              const TextInputType.numberWithOptions(decimal: true),
+                          keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,
+                          ),
                           decoration: InputDecoration(
                             labelText: _paymentFrequency.installmentLabel,
                             prefixText: '\$ ',
@@ -822,8 +872,9 @@ class _AccountFormSheetState extends State<AccountFormSheet> {
                       Expanded(
                         child: TextFormField(
                           controller: _creditLimitCtrl,
-                          keyboardType:
-                              const TextInputType.numberWithOptions(decimal: true),
+                          keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,
+                          ),
                           decoration: const InputDecoration(
                             labelText: 'Monto original',
                             prefixText: '\$ ',
@@ -950,8 +1001,8 @@ class _AccountFormSheetState extends State<AccountFormSheet> {
                                 side: BorderSide(color: AppColors.border),
                                 onPressed: () {
                                   setState(() {
-                                    _rewardRateCtrl.text =
-                                        plan.baseRate.toString();
+                                    _rewardRateCtrl.text = plan.baseRate
+                                        .toString();
                                     if (plan.allPurchasesTierRate != null) {
                                       // Update any "Todas las compras" tier rate (e.g. Plata 0.5% -> 1%)
                                       _rewardTiers = _rewardTiers.map((t) {
@@ -1003,8 +1054,8 @@ class _AccountFormSheetState extends State<AccountFormSheet> {
                             labelText: _rewardType == RewardType.cashback
                                 ? '% Base general'
                                 : (_isRevolutAccount
-                                    ? 'RevPoints x \$100'
-                                    : 'Puntos x \$100'),
+                                      ? 'RevPoints x \$100'
+                                      : 'Puntos x \$100'),
                           ),
                         ),
                       ),
@@ -1019,8 +1070,8 @@ class _AccountFormSheetState extends State<AccountFormSheet> {
                             labelText: _rewardType == RewardType.cashback
                                 ? 'Acumulado (MXN)'
                                 : (_isRevolutAccount
-                                    ? 'RevPoints acumulados'
-                                    : 'Puntos acumulados'),
+                                      ? 'RevPoints acumulados'
+                                      : 'Puntos acumulados'),
                           ),
                         ),
                       ),
@@ -1083,35 +1134,41 @@ class _AccountFormSheetState extends State<AccountFormSheet> {
                   builder: (_) {
                     final eligibleParents = provider.topLevelAccounts
                         .where(
-                          (a) =>
-                              !a.type.isDebt &&
-                              a.id != widget.existing?.id,
+                          (a) => !a.type.isDebt && a.id != widget.existing?.id,
                         )
                         .toList();
                     if (eligibleParents.isEmpty) return const SizedBox.shrink();
                     final safeParent =
                         eligibleParents.any((a) => a.id == _parentAccountId)
-                            ? _parentAccountId
-                            : null;
+                        ? _parentAccountId
+                        : null;
                     return Padding(
                       padding: const EdgeInsets.only(top: 14),
                       child: DropdownButtonFormField<String?>(
+                        isExpanded: true,
                         initialValue: safeParent,
                         decoration: const InputDecoration(
                           labelText: 'Vincular como apartado de (opcional)',
-                          helperText:
-                              'Agrúpalo dentro de su cuenta principal (ej. Revolut MXN, Cuenta Nu)',
+                          helperText: 'Agrúpalo dentro de su cuenta principal (ej. Revolut MXN, Cuenta Nu)',
                         ),
                         dropdownColor: AppColors.surfaceElevated,
                         items: [
                           const DropdownMenuItem<String?>(
                             value: null,
-                            child: Text('Cuenta independiente (en carrusel)'),
+                            child: Text(
+                              'Cuenta independiente (en carrusel)',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ),
                           ...eligibleParents.map(
                             (p) => DropdownMenuItem<String?>(
                               value: p.id,
-                              child: Text('Apartado de: ${p.name}'),
+                              child: Text(
+                                'Apartado de: ${p.name}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
                             ),
                           ),
                         ],
@@ -1153,8 +1210,8 @@ class _AccountFormSheetState extends State<AccountFormSheet> {
                             borderRadius: BorderRadius.circular(8),
                             border: Border.all(
                               color: selected
-                                  ? Colors.white
-                                  : Colors.white.withValues(alpha: 0.15),
+                                  ? AppColors.textPrimary
+                                  : AppColors.border,
                               width: selected ? 2.2 : 1,
                             ),
                           ),
@@ -1174,8 +1231,9 @@ class _AccountFormSheetState extends State<AccountFormSheet> {
                             color: selected
                                 ? AppColors.textPrimary
                                 : AppColors.textMuted,
-                            fontWeight:
-                                selected ? FontWeight.w700 : FontWeight.w400,
+                            fontWeight: selected
+                                ? FontWeight.w700
+                                : FontWeight.w400,
                           ),
                         ),
                       ],
@@ -1188,19 +1246,22 @@ class _AccountFormSheetState extends State<AccountFormSheet> {
                 onPressed: () async {
                   if (!_formKey.currentState!.validate()) return;
                   final balance = _parseDouble(_balanceCtrl.text);
-                  final dueDay = (_type == AccountType.loan &&
+                  final dueDay =
+                      (_type == AccountType.loan &&
                           _paymentFrequency == LoanPaymentFrequency.weekly)
                       ? _weeklyDueWeekday.clamp(1, 7)
-                      : (int.tryParse(_dueDayCtrl.text.trim()) ?? 15)
-                          .clamp(1, 31);
-                  final secondDueDay = (_type == AccountType.loan &&
+                      : (int.tryParse(_dueDayCtrl.text.trim()) ?? 15).clamp(
+                          1,
+                          31,
+                        );
+                  final secondDueDay =
+                      (_type == AccountType.loan &&
                           _paymentFrequency == LoanPaymentFrequency.biweekly)
                       ? (int.tryParse(_secondDueDayCtrl.text.trim()) ?? 30)
-                          .clamp(1, 31)
+                            .clamp(1, 31)
                       : 0;
                   final rawCut = int.tryParse(_cutDayCtrl.text.trim()) ?? 0;
-                  final cutDay =
-                      (rawCut >= 1 && rawCut <= 31) ? rawCut : 0;
+                  final cutDay = (rawCut >= 1 && rawCut <= 31) ? rawCut : 0;
                   final account = Account(
                     id: widget.existing?.id ?? const Uuid().v4(),
                     name: _nameCtrl.text.trim(),
@@ -1220,13 +1281,15 @@ class _AccountFormSheetState extends State<AccountFormSheet> {
                         ? _paymentFrequency
                         : LoanPaymentFrequency.monthly,
                     secondPaymentDueDay: secondDueDay,
-                    rewardType: (_type == AccountType.creditCard ||
+                    rewardType:
+                        (_type == AccountType.creditCard ||
                             _type == AccountType.debit)
                         ? _rewardType
                         : RewardType.none,
                     rewardRate: _parseDouble(_rewardRateCtrl.text),
                     accumulatedRewards: _parseDouble(_rewardAccumCtrl.text),
-                    rewardTiers: (_type == AccountType.creditCard ||
+                    rewardTiers:
+                        (_type == AccountType.creditCard ||
                                 _type == AccountType.debit) &&
                             _rewardType == RewardType.cashback
                         ? _rewardTiers
@@ -1243,9 +1306,7 @@ class _AccountFormSheetState extends State<AccountFormSheet> {
                   if (context.mounted) Navigator.pop(context);
                 },
                 child: Text(
-                  widget.existing == null
-                      ? 'Crear cuenta'
-                      : 'Guardar cambios',
+                  widget.existing == null ? 'Crear cuenta' : 'Guardar cambios',
                 ),
               ),
             ],
